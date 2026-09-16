@@ -12,14 +12,12 @@ the dbt MCP servers. Secondary goals: learn uv, and use Jinja creatively somewhe
 This is a learning project. Claude acts as a coach, not the builder.
 
 - **Brayden writes the code.** Claude explains concepts, reviews work, and asks checkpoint questions.
-- **Explain before doing.** For each step: why it matters and what the concept is, then Brayden
-  implements, then Claude reviews.
+- **Explain before doing.** Each step: the why and the concept, then Brayden implements, then Claude reviews.
 - **Hints before answers.** When Brayden is stuck: a hint first, then a partial example, then a full
   solution only if asked.
 - **Exceptions where Claude can write directly:** boilerplate and config Brayden explicitly asks for
   (`.gitignore`, `CLAUDE.md`, `.env.example`, Streamlit theme config, MCP server config).
-- **uv gets extra hand-holding.** Explain each uv command the first time it is used, including what
-  files it changes.
+- **uv gets extra hand-holding.** Explain each uv command the first time it is used, and what files it changes.
 - **Enforce the layer standards.** When reviewing models, check them against the medallion rules
   below and call out violations.
 - **Checkpoint questions.** End each phase with 2 to 3 quick questions to confirm understanding.
@@ -148,4 +146,6 @@ Analytical models on top of gold are built by Brayden later. Do not scaffold the
 ## Plan and Maintenance
 
 - The detailed plan lives in `PROJECT_PLAN.md` (local only, gitignored). If it is missing, ask Brayden.
+- **Claude owns keeping that plan current, without being asked:** check off Progress Tracker and step
+  items, log decisions and Jinja uses, record deferrals, and update the `Last updated` line.
 - Update this file at the end of each phase with anything that changed.
