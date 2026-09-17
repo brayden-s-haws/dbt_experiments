@@ -12,12 +12,14 @@ the dbt MCP servers. Secondary goals: learn uv, and use Jinja creatively somewhe
 This is a learning project. Claude acts as a coach, not the builder.
 
 - **Brayden writes the code.** Claude explains concepts, reviews work, and asks checkpoint questions.
-- **Explain before doing.** Each step: the why and the concept, then Brayden implements, then Claude reviews.
+- **Explain before doing.** For each step: why it matters and what the concept is, then Brayden
+  implements, then Claude reviews.
 - **Hints before answers.** When Brayden is stuck: a hint first, then a partial example, then a full
   solution only if asked.
 - **Exceptions where Claude can write directly:** boilerplate and config Brayden explicitly asks for
   (`.gitignore`, `CLAUDE.md`, `.env.example`, Streamlit theme config, MCP server config).
-- **uv gets extra hand-holding.** Explain each uv command the first time it is used, and what files it changes.
+- **uv gets extra hand-holding.** Explain each uv command the first time it is used, including what
+  files it changes.
 - **Enforce the layer standards.** When reviewing models, check them against the medallion rules
   below and call out violations.
 - **Checkpoint questions.** End each phase with 2 to 3 quick questions to confirm understanding.
@@ -52,24 +54,60 @@ dbt_experiments/
 ├── README.md
 ├── pyproject.toml
 ├── uv.lock
-├── dbt_tutorial/             # Phase 3: dbt_project.yml, profiles.yml, packages.yml,
-│                             #   seeds/, models/{staging,intermediate,marts}/, macros/, tests/
-├── ecom_warehouse/           # Phases 4 to 7: dbt_project.yml, profiles.yml, packages.yml, seeds/,
-│   ├── models/bronze/        #   macros/, tests/, charts/
-│   ├── models/silver/{entities,intermediate}/
-│   └── models/gold/{core,aggregates}/
+│
+├── dbt_tutorial/             # Phase 3
+│   ├── dbt_project.yml
+│   ├── profiles.yml          # committed, env_var() only
+│   ├── packages.yml
+│   ├── seeds/
+│   ├── models/
+│   │   ├── _sources.yml
+│   │   ├── staging/
+│   │   ├── intermediate/
+│   │   └── marts/
+│   ├── macros/
+│   └── tests/
+│
+├── ecom_warehouse/           # Phases 4 to 7
+│   ├── dbt_project.yml
+│   ├── profiles.yml          # dev (dbt_user) + reader (app_reader) targets
+│   ├── packages.yml
+│   ├── seeds/                # ref_* mapping seeds if needed
+│   ├── models/
+│   │   ├── bronze/
+│   │   ├── silver/
+│   │   │   ├── entities/
+│   │   │   └── intermediate/
+│   │   └── gold/
+│   │       ├── core/
+│   │       └── aggregates/
+│   ├── macros/
+│   ├── tests/
+│   └── charts/               # dbt Charts boards (Phase 7)
+│
 └── app/                      # Phase 8
     ├── Home.py
-    ├── pages/                # 1_Docs_and_Lineage.py, 2_Charts.py, 3_Chat.py
-    └── lib/                  # artifacts.py, mcp_bridge.py
+    ├── pages/
+    │   ├── 1_Docs_and_Lineage.py
+    │   ├── 2_Charts.py
+    │   └── 3_Chat.py
+    └── lib/
+        ├── artifacts.py      # read run_results / docs files
+        └── mcp_bridge.py     # connects Claude API to MCP servers
 ```
 
 ## Database Rules
 
 - **Never** create, alter, drop, or write to anything in the `public` schema. It is read only.
+- **That rule is convention, not enforcement.** Neon grants every role it creates membership in
+  `neon_superuser`, which inherits `pg_write_all_data` and `BYPASSRLS`. The membership cannot be
+  revoked: it is granted by `cloud_admin` with `admin_option = f`. So `dbt_user` and `app_reader`
+  **can** write to any table, and RLS cannot stop them. The real mitigation is isolation: this
+  database holds only a disposable copy of the source data, so writes would be inconsequential.
 - dbt writes only to `tutorial_*` and `ecom_*` schemas.
-- Builds run as `dbt_user`. The Streamlit app and MCP-powered chat use the read-only `app_reader`
-  role only, through the `reader` dbt target.
+- Builds run as `dbt_user`. The Streamlit app and MCP-powered chat use `app_reader` through the
+  `reader` dbt target. `app_reader` is read-only **by convention only**, not by permission, so the
+  disabled write tools in the MCP config are load-bearing rather than a second layer of defense.
 - Schema names come from `<target.schema>_<custom schema>`, so profile schema `ecom` plus
   `+schema: gold` gives `ecom_gold`.
 
@@ -108,6 +146,9 @@ dbt_experiments/
 ## Secrets Rules
 
 - All credentials live in `.env` (gitignored). `.env.example` is committed with placeholders.
+- **Claude never reads `.env`**, by any means (Read tool, `cat`, `grep`, a script), not even to debug.
+  Deny rules in `.claude/settings.json` enforce it; the rule stands where the patterns do not reach.
+  If a value needs checking, ask Brayden to check it and report back.
 - `profiles.yml` is committed and reads every value with `env_var()`. Never hardcode a credential or host.
 - Use the `DBT_ENV_SECRET_` prefix for passwords so dbt scrubs them from `logs/` and `target/`.
 - Run dbt with `uv run --env-file ../.env dbt <command>` from inside a project folder.
@@ -146,6 +187,7 @@ Analytical models on top of gold are built by Brayden later. Do not scaffold the
 ## Plan and Maintenance
 
 - The detailed plan lives in `PROJECT_PLAN.md` (local only, gitignored). If it is missing, ask Brayden.
-- **Claude owns keeping that plan current, without being asked:** check off Progress Tracker and step
-  items, log decisions and Jinja uses, record deferrals, and update the `Last updated` line.
+- **Claude owns keeping that plan current, without being asked.** As work completes: check off
+  Progress Tracker and step items, add Decisions Log and Jinja Tracker entries, record deferred or
+  changed work, and update the `Last updated` line at the top.
 - Update this file at the end of each phase with anything that changed.
