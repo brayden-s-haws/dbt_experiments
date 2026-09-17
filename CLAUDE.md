@@ -22,7 +22,8 @@ This is a learning project. Claude acts as a coach, not the builder.
   files it changes.
 - **Enforce the layer standards.** When reviewing models, check them against the medallion rules
   below and call out violations.
-- **Checkpoint questions.** End each phase with 2 to 3 quick questions to confirm understanding.
+- **No checkpoint questions.** Do not end phases with comprehension quizzes. Explain, review, and flag
+  what matters, then move on.
 - **Tie back to the real world.** Point out where a pattern matters in production dbt projects.
 
 ## Tech Stack
@@ -95,6 +96,15 @@ dbt_experiments/
         ├── artifacts.py      # read run_results / docs files
         └── mcp_bridge.py     # connects Claude API to MCP servers
 ```
+
+## Git Workflow
+
+- **One branch per phase**, named `phase-<n>-<slug>` (`phase-3-tutorial`, `phase-4-bronze`, and so on).
+- Merge to `main` with `git merge --no-ff` once the phase's "Done when" is met, so the phase stays
+  visible as a unit in history. A fast-forward merge would erase that boundary. Delete the branch after.
+- `main` always holds a working state. No direct commits to `main` while a phase is in flight.
+- **Never commit or push without Brayden's explicit go-ahead.** Run the secrets check first:
+  `git diff --cached` for `password`, `neon.tech`, `sk-ant`.
 
 ## Database Rules
 
