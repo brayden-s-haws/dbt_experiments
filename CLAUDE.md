@@ -99,7 +99,7 @@ dbt_experiments/
 
 ## Git Workflow
 
-- **One branch per phase**, named `phase-<n>-<slug>` (`phase-3-tutorial`, `phase-4-bronze`, and so on).
+- **One branch per phase**, named `phase/<slug>` (`phase/tutorial`, `phase/bronze`, `phase/silver`, ...).
 - Merge to `main` with `git merge --no-ff` once the phase's "Done when" is met, so the phase stays
   visible as a unit in history. A fast-forward merge would erase that boundary. Delete the branch after.
 - `main` always holds a working state. No direct commits to `main` while a phase is in flight.
