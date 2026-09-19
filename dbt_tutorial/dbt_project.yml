@@ -29,6 +29,13 @@ clean-targets:         # directories to be removed by `dbt clean`
 seeds:
   dbt_tutorial:
     +schema: raw
+    orders:
+      +column_types:
+        total_amount: numeric(10,2)
+    payments:
+      +column_types:
+        amount: numeric(10,2)
+
 
 models:
   dbt_tutorial:
