@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: "Light cleaning over the customers seed: renames id to customer_id."
+    columns:
+      - name: customer_id
+        data_type: integer
+        constraints:
+          - type: primary_key
+        data_tests: [unique, not_null]
+  - name: stg_orders
+    description: "Light cleaning over the orders seed: renames id to order_id and user_id to customer_id. Also standardizes status values."
+    columns:
+      - name: order_id
+        data_type: integer
+        constraints:
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: status
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['placed', 'completed', 'returned', 'cancelled']
+  - name: stg_payments
+    description: "Light cleaning over the payments seed: renames id to payment_id. Also standardizes payment method values."
+    columns:
+      - name: payment_id
+        data_type: integer
+        constraints:
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: payment_method
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['credit_card', 'gift_card']

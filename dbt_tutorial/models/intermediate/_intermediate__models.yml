@@ -1,0 +1,11 @@
+version: 2
+
+models:
+  - name: int_order_payments
+    description: "One row per order. Aggregates payments to the order grain, split by payment method. Orders with no payments do not appear."
+    columns:
+      - name: order_id
+        data_type: integer
+        constraints:
+          - type: primary_key
+        data_tests: [unique, not_null]

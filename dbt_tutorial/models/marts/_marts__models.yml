@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: "One row per order. Includes order totals, amounts actually paid, and outstanding balance."
+    columns:
+      - name: order_id
+        data_type: integer
+        constraints:
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+  - name: dim_customers
+    description: "One row per customer, including customers who have never ordered."
+    columns:
+      - name: customer_id
+        data_type: integer
+        constraints:
+          - type: primary_key
+        data_tests: [unique, not_null]
