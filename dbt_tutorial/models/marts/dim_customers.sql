@@ -14,7 +14,7 @@ aggregated_orders as (
         count(order_id) as order_count,
         min(order_date)::date as first_order_date,
         max(order_date)::date as most_recent_order_date,
-        sum(total_amount) as lifetime_spend_amount
+        sum(total_amount)::numeric(10,2) as lifetime_spend_amount
     from orders
     group by customer_id
 ),

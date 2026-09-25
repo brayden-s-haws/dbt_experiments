@@ -3,25 +3,76 @@ version: 2
 models:
   - name: fct_orders
     description: "One row per order. Includes order totals, amounts actually paid, and outstanding balance."
+    config:
+      contract:
+        enforced: true
     columns:
       - name: order_id
         data_type: integer
+        description: "Unique identifier for an order"
         constraints:
           - type: primary_key
         data_tests: [unique, not_null]
       - name: customer_id
         data_type: integer
+        description: "Identifier of the customer who placed the order"
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('dim_customers')
                 field: customer_id
+      - name: order_date
+        data_type: timestamp without time zone
+        description: "Date and time the order was placed"
+      - name: order_status
+        data_type: text
+        description: "Current status of the order, statuses are: placed, completed, returned, cancelled."
+      - name: total_amount
+        data_type: numeric(10,2)
+        description: "Total amount the order cost"
+      - name: total_amount_paid
+        data_type: numeric(10,2)
+        description: "Total amount paid toward the order"
+      - name: total_payment_count
+        data_type: bigint
+        description: "Number of payments made toward the order"
+      - name: amount_due
+        data_type: numeric(10,2)
+        description: "Amount still owed for the order"
+      - name: is_fully_paid
+        data_type: boolean
+        description: "Indicates whether the order is fully paid"
   - name: dim_customers
     description: "One row per customer, including customers who have never ordered."
+    config:
+      contract:
+        enforced: true
     columns:
       - name: customer_id
         data_type: integer
+        description: "Unique identifier for the customer"
         constraints:
           - type: primary_key
         data_tests: [unique, not_null]
+      - name: first_name
+        data_type: text
+        description: "First name of the customer"
+      - name: last_name
+        data_type: text
+        description: "Last name of the customer"
+      - name: email
+        data_type: text
+        description: "Email address of the customer"
+      - name: order_count
+        data_type: bigint
+        description: "Number of orders placed by the customer"
+      - name: first_order_date
+        data_type: date
+        description: "Date the customer placed their first order"
+      - name: most_recent_order_date
+        data_type: date
+        description: "Date of the most recent order placed by the customer"
+      - name: lifetime_spend_amount
+        data_type: numeric(10,2)
+        description: "Total amount spent by the customer across all orders"

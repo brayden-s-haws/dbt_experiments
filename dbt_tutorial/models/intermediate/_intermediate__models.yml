@@ -6,6 +6,4 @@ models:
     columns:
       - name: order_id
         data_type: integer
-        constraints:
-          - type: primary_key
         data_tests: [unique, not_null]

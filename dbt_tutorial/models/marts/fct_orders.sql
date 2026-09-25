@@ -30,7 +30,7 @@ final as (
         total_amount,
         total_amount_paid,
         total_payment_count,
-        total_amount - total_amount_paid as amount_due,
+        (total_amount - total_amount_paid)::numeric(10,2) as amount_due,
         total_amount_paid = total_amount as is_fully_paid
     from joined
 )
