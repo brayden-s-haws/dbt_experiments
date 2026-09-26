@@ -21,6 +21,7 @@ aggregated_orders as (
 
 final as (
     select
+        {{ dbt_utils.generate_surrogate_key(['c.customer_id'])}} as customer_key,
         c.customer_id,
         c.first_name,
         c.last_name,

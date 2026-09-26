@@ -3,6 +3,10 @@ version: 2
 models:
   - name: fct_orders
     description: "One row per order. Includes order totals, amounts actually paid, and outstanding balance."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "amount_due >= 0"
     config:
       contract:
         enforced: true
@@ -45,10 +49,17 @@ models:
         description: "Indicates whether the order is fully paid"
   - name: dim_customers
     description: "One row per customer, including customers who have never ordered."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_customers')
     config:
       contract:
         enforced: true
     columns:
+      - name: customer_key
+        data_type: text
+        description: "Surrogate key for the customer, hashed from the customer_id."
       - name: customer_id
         data_type: integer
         description: "Unique identifier for the customer"
