@@ -19,7 +19,7 @@ models:
         data_tests: [unique, not_null]
       - name: customer_id
         data_type: integer
-        description: "Identifier of the customer who placed the order"
+        description: "{{ doc('customer_id') }} In this table, identifies the customer who placed the order."
         data_tests:
           - not_null
           - relationships:
@@ -31,7 +31,7 @@ models:
         description: "Date and time the order was placed"
       - name: order_status
         data_type: text
-        description: "Current status of the order, statuses are: placed, completed, returned, cancelled."
+        description: "{{ doc('order_status') }}"
       - name: total_amount
         data_type: numeric(10,2)
         description: "Total amount the order cost"
@@ -62,7 +62,7 @@ models:
         description: "Surrogate key for the customer, hashed from the customer_id."
       - name: customer_id
         data_type: integer
-        description: "Unique identifier for the customer"
+        description: "{{ doc('customer_id') }}"
         constraints:
           - type: primary_key
         data_tests: [unique, not_null]
