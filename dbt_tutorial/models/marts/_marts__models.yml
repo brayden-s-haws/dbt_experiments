@@ -35,9 +35,17 @@ models:
       - name: total_amount
         data_type: numeric(10,2)
         description: "Total amount the order cost"
+        data_tests:
+          - min_value:
+              arguments:
+                min: 0
       - name: total_amount_paid
         data_type: numeric(10,2)
         description: "Total amount paid toward the order"
+        data_tests:
+          - min_value:
+              arguments:
+                min: 0
       - name: total_payment_count
         data_type: bigint
         description: "Number of payments made toward the order"
@@ -87,3 +95,7 @@ models:
       - name: lifetime_spend_amount
         data_type: numeric(10,2)
         description: "Total amount spent by the customer across all orders"
+        data_tests:
+          - min_value:
+              arguments:
+                min: 0
