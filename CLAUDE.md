@@ -200,4 +200,8 @@ Analytical models on top of gold are built by Brayden later. Do not scaffold the
 - **Claude owns keeping that plan current, without being asked.** As work completes: check off
   Progress Tracker and step items, add Decisions Log and Jinja Tracker entries, record deferred or
   changed work, and update the `Last updated` line at the top.
+- **At the end of every phase, before the merge to `main`:** rewrite the plan's **Section 1.0 Session
+  Handoff** for the next phase. It is the first thing a new session reads, so it must say what is true
+  now, how to operate in this repo, and what carries forward. Fold in anything learned that a fresh
+  session would otherwise rediscover the hard way.
 - Update this file at the end of each phase with anything that changed.
