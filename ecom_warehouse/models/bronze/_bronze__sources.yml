@@ -1,0 +1,323 @@
+version: 2
+
+sources:
+  - name: ecom
+    description: "Sample data for a digital music store. Read only: dbt never writes here. Identifiers are CamelCase and must be double quoted."
+    schema: public
+    quoting:
+      column: true
+    tables:
+      - name: Album
+        description: "One row per album. Each album is credited to exactly one artist."
+        columns:
+          - name: AlbumId
+            data_type: integer
+            description: "Primary key. Unique identifier for the album."
+            data_tests: [unique, not_null]
+          - name: Title
+            data_type: character varying
+            description: "Album title as recorded in the source."
+          - name: ArtistId
+            data_type: integer
+            description: "Foreign key to Artist. The artist credited with this album."
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Artist')
+                    field: '"ArtistId"'
+
+      - name: Artist
+        description: "One row per artist. Lookup referenced by Album."
+        columns:
+          - name: ArtistId
+            data_type: integer
+            description: "Primary key. Unique identifier for the artist."
+            data_tests: [unique, not_null]
+          - name: Name
+            data_type: character varying
+            description: "Artist name. Nullable in the schema but populated on every current row."
+
+      - name: Customer
+        description: "One row per customer. The buyer on an invoice and the entity sales analysis rolls up to. Each customer is assigned a support representative from Employee."
+        columns:
+          - name: CustomerId
+            data_type: integer
+            description: "Primary key. Unique identifier for the customer."
+            data_tests: [unique, not_null]
+          - name: FirstName
+            data_type: character varying
+            description: "Customer given name."
+          - name: LastName
+            data_type: character varying
+            description: "Customer family name."
+          - name: Company
+            data_type: character varying
+            description: "Employer or organization. Sparse, populated for roughly one customer in six."
+          - name: Address
+            data_type: character varying
+            description: "Street address. Nullable in the schema but populated on every current row."
+          - name: City
+            data_type: character varying
+            description: "City. Nullable in the schema but populated on every current row."
+          - name: State
+            data_type: character varying
+            description: "State or province. Null for roughly half of customers, which reflects countries that do not use a state subdivision rather than missing data."
+          - name: Country
+            data_type: character varying
+            description: "Country. Nullable in the schema but populated on every current row."
+          - name: PostalCode
+            data_type: character varying
+            description: "Postal or ZIP code. Sparsely null."
+          - name: Phone
+            data_type: character varying
+            description: "Contact phone number. Occasionally null."
+          - name: Fax
+            data_type: character varying
+            description: "Fax number. Mostly null, populated for roughly one customer in five."
+          - name: Email
+            data_type: character varying
+            description: "Customer email address. Not null in the source."
+          - name: SupportRepId
+            data_type: integer
+            description: "Foreign key to Employee.EmployeeId. The sales support representative assigned to this customer. Schema supports this being null but this would be rare so we should test 
+            for null"
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Employee')
+                    field: '"EmployeeId"'
+      - name: Employee
+        description: "One row per employee. Self-referencing hierarchy through ReportsTo. Employees act as sales support representatives for customers, which is the only link from this table into the sales data."
+        columns:
+          - name: EmployeeId
+            data_type: integer
+            description: "Primary key. Unique identifier for the employee."
+            data_tests: [unique, not_null]
+          - name: LastName
+            data_type: character varying
+            description: "Employee family name."
+          - name: FirstName
+            data_type: character varying
+            description: "Employee given name."
+          - name: Title
+            data_type: character varying
+            description: "Job title. Free text in the source, not a constrained value set, so it is not a candidate for accepted_values without a mapping."
+          - name: ReportsTo
+            data_type: integer
+            description: "Foreign key to Employee.EmployeeId, this employee's manager. Null for the single employee at the top of the org chart."
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Employee')
+                    field: '"EmployeeId"'
+          - name: BirthDate
+            data_type: timestamp without time zone
+            description: "Date of birth. Stored as a timestamp, so no timezone is recorded."
+          - name: HireDate
+            data_type: timestamp without time zone
+            description: "Hire date. Stored as a timestamp, so no timezone is recorded."
+          - name: Address
+            data_type: character varying
+            description: "Street address. Populated on every current row."
+          - name: City
+            data_type: character varying
+            description: "City. Populated on every current row."
+          - name: State
+            data_type: character varying
+            description: "State or province. Populated on every current row."
+          - name: Country
+            data_type: character varying
+            description: "Country. Populated on every current row."
+          - name: PostalCode
+            data_type: character varying
+            description: "Postal or ZIP code. Populated on every current row."
+          - name: Phone
+            data_type: character varying
+            description: "Contact phone number. Populated on every current row."
+          - name: Fax
+            data_type: character varying
+            description: "Fax number. Populated on every current row."
+          - name: Email
+            data_type: character varying
+            description: "Employee email address. Populated on every current row."
+
+      - name: Genre
+        description: "One row per musical genre. Small lookup table referenced by Track."
+        columns:
+          - name: GenreId
+            data_type: integer
+            description: "Primary key. Unique identifier for the genre."
+            data_tests: [unique, not_null]
+          - name: Name
+            data_type: character varying
+            description: "Genre name. Nullable in the schema but populated on every current row."
+
+      - name: Invoice
+        description: "One row per invoice. Header level only: the customer billed, the invoice date, the billing address captured at the time, and the invoice total. Line detail lives in InvoiceLine."
+        columns:
+          - name: InvoiceId
+            data_type: integer
+            description: "Primary key. Unique identifier for the invoice."
+            data_tests: [unique, not_null]
+          - name: CustomerId
+            data_type: integer
+            description: "Foreign key to Customer. The customer billed on this invoice."
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Customer')
+                    field: '"CustomerId"'
+          - name: InvoiceDate
+            data_type: timestamp without time zone
+            description: "When the invoice was issued. Stored as a timestamp with no timezone."
+          - name: BillingAddress
+            data_type: character varying
+            description: "Street address billed on this invoice. A snapshot taken at invoice time, so it can differ from the customer's current address."
+          - name: BillingCity
+            data_type: character varying
+            description: "City billed on this invoice. Populated on every current row."
+          - name: BillingState
+            data_type: character varying
+            description: "State or province billed on this invoice. Null for roughly half of invoices, mirroring Customer. State and reflecting countries without a state subdivision."
+          - name: BillingCountry
+            data_type: character varying
+            description: "Country billed on this invoice. Populated on every current row."
+          - name: BillingPostalCode
+            data_type: character varying
+            description: "Postal or ZIP code billed on this invoice. Sparsely null."
+          - name: Total
+            data_type: numeric
+            description: "Invoice total, numeric(10,2) in the source. Reconciles exactly to the sum ofUnit Price times Quantity across its invoice lines, with no exceptions in the current data."
+
+      - name: InvoiceLine
+        description: "One row per line item on an invoice: one track sold on one invoice. The lowest grain in the sales data and the basis for the gold invoice line fact."
+        columns:
+          - name: InvoiceLineId
+            data_type: integer
+            description: "Primary key. Unique identifier for the invoice line."
+            data_tests: [unique, not_null]
+          - name: InvoiceId
+            data_type: integer
+            description: "Foreign key to Invoice. The invoice this line belongs to."
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Invoice')
+                    field: '"InvoiceId"'
+          - name: TrackId
+            data_type: integer
+            description: "Foreign key to Track. The track sold on this line."
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Track')
+                    field: '"TrackId"'
+          - name: UnitPrice
+            data_type: numeric
+            description: "Price per unit charged on this line, numeric(10,2) in the source. Captured at sale time, so it is the authoritative sale price rather than Track.UnitPrice. Only two values
+             occur, 0.99 and 1.99."
+          - name: Quantity
+            data_type: integer
+            description: "Units sold on this line. Always 1 across every row in the current data, so line revenue equals UnitPrice. Keep the multiplication anyway: the column is the grain's stated 
+            measure and a constant today is not a guarantee."
+
+      - name: MediaType
+        description: "One row per media or file format. Small lookup table referenced by Track."
+        columns:
+          - name: MediaTypeId
+            data_type: integer
+            description: "Primary key. Unique identifier for the media type."
+            data_tests: [unique, not_null]
+          - name: Name
+            data_type: character varying
+            description: "Media type name. Nullable in the schema but populated on every current row."
+
+      - name: Playlist
+        description: "One row per playlist. Playlists have no path to an invoice and reach tracks only through PlaylistTrack, so they sit outside the sales grain entirely."
+        columns:
+          - name: PlaylistId
+            data_type: integer
+            description: "Primary key. Unique identifier for the playlist."
+            data_tests: [unique, not_null]
+          - name: Name
+            data_type: character varying
+            description: "Playlist name. Nullable in the schema but populated on every current row."
+
+      - name: PlaylistTrack
+        description: "Bridge table resolving the many-to-many between Playlist and Track. Composite primary key on PlaylistId and TrackId with no attributes of its own. The largest table in the source, and it reaches the full track catalog."
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - PlaylistId
+                  - TrackId
+                quote_columns: true
+        columns:
+          - name: PlaylistId
+            data_type: integer
+            description: "Part of the composite primary key. Foreign key to Playlist."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Playlist')
+                    field: '"PlaylistId"'
+          - name: TrackId
+            data_type: integer
+            description: "Part of the composite primary key. Foreign key to Track."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Track')
+                    field: '"TrackId"'
+
+      - name: Track
+        description: "One row per track. The sellable product in this dataset, joining to Album, Genre, and MediaType. Many tracks have never appeared on an invoice, so a track dimension must be built from this table rather than from sales, or the catalog will be silently truncated."
+        columns:
+          - name: TrackId
+            data_type: integer
+            description: "Primary key. Unique identifier for the track."
+            data_tests: [unique, not_null]
+          - name: Name
+            data_type: character varying
+            description: "Track title. Not null in the source."
+          - name: AlbumId
+            data_type: integer
+            description: "Foreign key to Album. The schema permits orphan tracks so could be null, but would be rare so we should test for null."
+            data_tests:
+             - not_null
+             - relationships:
+                 arguments:
+                   to: source('ecom', 'Album')
+                   field: '"AlbumId"'
+          - name: MediaTypeId
+            data_type: integer
+            description: "Foreign key to MediaType. Not null in the source."
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'MediaType')
+                    field: '"MediaTypeId"'
+          - name: GenreId
+            data_type: integer
+            description: "Foreign key to Genre. Nullable in the schema but would be rare so we should test for null."
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('ecom', 'Genre')
+                    field: '"GenreId"'
+          - name: Composer
+            data_type: character varying
+            description: "Composer credit, free text. Null for roughly a quarter of tracks. Often holds several names in one string, so it is not a usable entity without parsing."
+          - name: Milliseconds
+            data_type: integer
+            description: "Track length in milliseconds. Not null in the source."
+          - name: Bytes
+            data_type: integer
+            description: "File size in bytes. Nullable in the schema but populated on every current row."
+          - name: UnitPrice
+            data_type: numeric
+            description: "List price per unit, numeric(10,2) in the source. The price actually charged lives on InvoiceLine.UnitPrice; use this only for current catalog pricing."

@@ -1,0 +1,30 @@
+ecom_warehouse:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('NEON_HOST') }}"
+      port: "{{ env_var('NEON_PORT', '5432') | as_number }}"
+      user: "{{ env_var('DBT_NEON_USER') }}"
+      password: "{{ env_var('DBT_ENV_SECRET_NEON_PASSWORD') }}"
+      dbname: "{{ env_var('NEON_DATABASE') }}"
+      schema: ecom
+      threads: 4
+      sslmode: require
+      connect_timeout: 30   # Neon computes can cold start
+      retries: 3
+      keepalives_idle: 0
+
+    reader:                 # used by the dbt MCP server in chat
+      type: postgres
+      host: "{{ env_var('NEON_HOST') }}"
+      port: "{{ env_var('NEON_PORT', '5432') | as_number }}"
+      user: "{{ env_var('APP_NEON_USER') }}"
+      password: "{{ env_var('DBT_ENV_SECRET_APP_PASSWORD') }}"
+      dbname: "{{ env_var('NEON_DATABASE') }}"
+      schema: ecom
+      threads: 2
+      sslmode: require
+      connect_timeout: 30
+      retries: 3
+      keepalives_idle: 0
