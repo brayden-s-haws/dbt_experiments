@@ -188,7 +188,7 @@ sources:
             description: "Postal or ZIP code billed on this invoice. Sparsely null."
           - name: Total
             data_type: numeric
-            description: "Invoice total, numeric(10,2) in the source. Reconciles exactly to the sum ofUnit Price times Quantity across its invoice lines, with no exceptions in the current data."
+            description: "Invoice total, numeric(10,2) in the source. Reconciles exactly to the sum of Unit Price times Quantity across its invoice lines, with no exceptions in the current data."
 
       - name: InvoiceLine
         description: "One row per line item on an invoice: one track sold on one invoice. The lowest grain in the sales data and the basis for the gold invoice line fact."

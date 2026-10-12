@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: slv_customers
+    description: "{{ doc('customer') }} Light renaming and cleaning over the customers data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: customer_id
+        description: "{{ doc('customer_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: first_name
+        description: ""
+        data_type: varying
+      - name: last_name
+        description: ""
+        data_type: varying
+      - name: customer_full_name
+        description: ""
+        data_type: text
