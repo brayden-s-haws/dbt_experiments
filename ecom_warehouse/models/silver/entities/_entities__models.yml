@@ -9,11 +9,47 @@ models:
         data_type: integer
         data_tests: [unique, not_null]
       - name: first_name
-        description: ""
-        data_type: varying
+        description: "Customer given name. Not null in the source."
+        data_type: character varying
       - name: last_name
-        description: ""
-        data_type: varying
+        description: "Customer family name. Not null in the source."
+        data_type: character varying
       - name: customer_full_name
-        description: ""
+        description: "Concatenation of first_name and last_name."
         data_type: text
+      - name: company
+        description: "Employer or organization the customer belongs to. Nullable in the source. Null means no company was recorded."
+        data_type: character varying
+      - name: address
+        description: "Street address. Nullable in the source."
+        data_type: character varying
+      - name: city
+        description: "City. Nullable in the source."
+        data_type: character varying
+      - name: state
+        description: "State or province. Null reflects countries that do not use a state subdivision rather than missing data."
+        data_type: character varying
+      - name: country
+        description: "Country, as a full name rather than a code. Nullable in the source."
+        data_type: character varying
+      - name: postal_code
+        description: "Postal or ZIP code. Free text, since formats vary by country. Nullable in the source."
+        data_type: character varying
+      - name: phone
+        description: "Contact phone number, free text with country-specific formatting. Nullable in the source."
+        data_type: character varying
+      - name: fax
+        description: "Fax number. Nullable in the source."
+        data_type: character varying
+      - name: email
+        description: "Lowercased and trimmed to ensure consistency, as this is used as an identity column."
+        data_type: text
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "like '%@%'"
+      - name: support_rep_id
+        description: "Foreign key to slv_employees.employee_id. The sales support representative assigned to this customer. Nullable in the source, but tested as not null here because every customer is expected to have a support representative."
+        data_type: integer
+        data_tests: [not_null]
+
