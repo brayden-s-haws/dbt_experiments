@@ -49,7 +49,75 @@ models:
               arguments:
                 expression: "like '%@%'"
       - name: support_rep_id
-        description: "Foreign key to slv_employees.employee_id. The sales support representative assigned to this customer. Nullable in the source, but tested as not null here because every customer is expected to have a support representative."
+        description: "{{ doc('employee_id') }} In this column, the sales support representative assigned to this customer. Foreign key to slv_employees. Nullable in the source, but tested as not null here because every customer is expected to have a support representative."
         data_type: integer
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_employees')
+                field: employee_id
+
+  - name: slv_employees
+    description: "{{ doc('employee') }} Light renaming and cleaning over the employees data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: employee_id
+        description: "{{ doc('employee_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: first_name
+        description: "Employee given name. Not null in the source."
+        data_type: character varying
+      - name: last_name
+        description: "Employee family name. Not null in the source."
+        data_type: character varying
+      - name: employee_full_name
+        description: "Concatenation of first_name and last_name."
+        data_type: text
+      - name: title
+        description: "Job title. Free text in the source, not a constrained value set. Nullable in the source."
+        data_type: character varying
+      - name: manager_employee_id
+        description: "{{ doc('employee_id') }} In this column, the employee's manager. Foreign key to slv_employees itself. Null for the employee at the top of the org chart, who has no manager, so it is not tested as not null."
+        data_type: integer
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('slv_employees')
+                field: employee_id
+      - name: birth_date
+        description: "Date of birth. Stored as a midnight-only timestamp in the source and cast to date here. Nullable in the source."
+        data_type: date
+      - name: hire_date
+        description: "Date the employee was hired. Stored as a midnight-only timestamp in the source and cast to date here. Nullable in the source."
+        data_type: date
+      - name: address
+        description: "Street address. Nullable in the source."
+        data_type: character varying
+      - name: city
+        description: "City. Nullable in the source."
+        data_type: character varying
+      - name: state
+        description: "State or province. Nullable in the source."
+        data_type: character varying
+      - name: country
+        description: "Country, as a full name rather than a code. Nullable in the source."
+        data_type: character varying
+      - name: postal_code
+        description: "Postal or ZIP code. Free text, since formats vary by country. Nullable in the source."
+        data_type: character varying
+      - name: phone
+        description: "Contact phone number, free text with country-specific formatting. Nullable in the source."
+        data_type: character varying
+      - name: fax
+        description: "Fax number. Nullable in the source."
+        data_type: character varying
+      - name: email
+        description: "Employee email address. Lowercased and trimmed for consistency with customer email. Nullable in the source; the format test passes null values, since null like '%@%' is null rather than false."
+        data_type: text
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "like '%@%'"
+
 
