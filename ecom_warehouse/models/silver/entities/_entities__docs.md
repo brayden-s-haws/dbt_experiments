@@ -13,3 +13,11 @@ A staff member of the store. Every employee reports to a manager except the one 
 {% docs employee_id %}
 The natural business key for an employee.
 {% enddocs %}
+
+{% docs invoice %}
+A record of a sale made by the store. Each invoice bills one customer, and its line detail lives in invoice_lines.
+{% enddocs %}
+
+{% docs invoice_id %}
+The natural business key for an invoice.
+{% enddocs %}

@@ -120,4 +120,47 @@ models:
               arguments:
                 expression: "like '%@%'"
 
+  - name: slv_invoices
+    description: "{{ doc('invoice') }} Light renaming and cleaning over the invoices data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: invoice_id
+        description: "{{ doc('invoice_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "{{ doc('customer_id') }} In this column, the customer billed on this invoice. Foreign key to slv_customers."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_customers')
+                field: customer_id
+      - name: invoice_date
+        description: "Date the invoice was issued. Stored as a midnight-only timestamp in the source and cast to date here. Not null in the source."
+        data_type: date
+      - name: billing_address
+        description: "Street address billed on this invoice. A copy taken at invoice time, so it can differ from the customer's current address. Nullable in the source."
+        data_type: character varying
+      - name: billing_city
+        description: "City billed on this invoice. A copy taken at invoice time. Nullable in the source."
+        data_type: character varying
+      - name: billing_state
+        description: "State or province billed on this invoice. A copy taken at invoice time. Null reflects countries that do not use a state subdivision rather than missing data."
+        data_type: character varying
+      - name: billing_country
+        description: "Country billed on this invoice, as a full name rather than a code. A copy taken at invoice time. Nullable in the source."
+        data_type: character varying
+      - name: billing_postal_code
+        description: "Postal or ZIP code billed on this invoice. Free text, since formats vary by country. A copy taken at invoice time. Nullable in the source."
+        data_type: character varying
+      - name: invoice_total_amount
+        description: "Invoice total. Widened from numeric(10,2) in the source to numeric(12,2), the standard for amounts. Expected to equal the sum of unit price times quantity across its invoice lines. Not null in the source. Tested as zero or greater: a zero total is allowed, but a negative one is not, since refunds are not modeled as invoices."
+        data_type: numeric
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+
 
