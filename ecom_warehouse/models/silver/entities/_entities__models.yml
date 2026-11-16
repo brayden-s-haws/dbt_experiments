@@ -315,7 +315,8 @@ models:
         data_type: character varying
 
   - name: slv_media_types
-    description: "{{ doc('media_type') }} Light renaming and cleaning over the media types data from the bronze layer. All columns are renamed to use snake casing."
+    description: "{{ doc('media_type') }} Light renaming and cleaning over the media types data from the bronze layer. Adds media_category and is_protected, derived from the
+    name. All columns are renamed to use snake casing."
     columns:
       - name: media_type_id
         description: "{{ doc('media_type_id') }} Carried through from the bronze layer."
@@ -324,6 +325,19 @@ models:
       - name: media_type_name
         description: "Media type name. Free text that combines several facts in one string, such as whether the format is audio or video and whether it is protected. Nullable in the source."
         data_type: character varying
+      - name: media_category
+        description: "Whether the format is audio or video. Derived from media_type_name by matching each known name exactly, so the mapping is explicit rather than guessed from patterns. A name that is not in the list, or a null name, yields null, which the not_null test catches: a new media type fails the build until someone categorizes it. Tested against accepted values audio and video."
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['audio', 'video',]
+      - name: is_protected
+        description: "Whether the format is protected by DRM. Derived from media_type_name: true when the name starts with Protected. Purchased files were sold without DRM, so they are not protected. A null name yields null, which the not_null test catches."
+        data_type: boolean
+        data_tests:
+          - not_null
 
   - name: slv_playlists
     description: "{{ doc('playlist') }} Light renaming and cleaning over the playlists data from the bronze layer. All columns are renamed to use snake casing. Rows are carried through unchanged: playlist names are not unique, and a playlist can have no tracks."
@@ -333,8 +347,13 @@ models:
         data_type: integer
         data_tests: [unique, not_null]
       - name: playlist_name
-        description: "Playlist name. Not unique: two playlists can share a name, so use playlist_id to identify a playlist. Nullable in the source."
+        description: "Playlist name. Not unique: two playlists can share a name, so use playlist_id to identify a playlist. Tested as unique at warn severity to monitor duplicate names in the 
+        source, which are a source-system issue to raise with its owner rather than deduplicate here. Nullable in the source."
         data_type: character varying
+        data_tests:
+          - unique:
+              config:
+                severity: warn
 
   - name: slv_playlist_tracks
     description: "Bridge between playlists and tracks, one row per track on a playlist. Light renaming over the playlist tracks data from the bronze layer. The key is the combination of playlist_id and track_id, and the table has no attributes of its own."

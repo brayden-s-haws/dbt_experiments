@@ -14,7 +14,13 @@ renamed as (
 final as (
     select
         media_type_id,
-        media_type_name
+        media_type_name,
+        case
+            when media_type_name in ('MPEG audio file', 'Protected AAC audio file', 'Purchased AAC audio file', 'AAC audio file') then 'audio'
+            when media_type_name = 'Protected MPEG-4 video file' then 'video'
+            else null
+        end as media_category,
+        media_type_name ilike 'Protected%' as is_protected
     from renamed
 )
 
