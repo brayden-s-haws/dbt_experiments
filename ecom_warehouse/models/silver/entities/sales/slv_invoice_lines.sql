@@ -9,7 +9,7 @@ renamed as (
         "InvoiceLineId" as invoice_line_id,
         "InvoiceId" as invoice_id,
         "TrackId" as track_id,
-        "UnitPrice"::numeric(12,2) as unit_price_amount,
+        {{ to_amount('"UnitPrice"') }} as unit_price_amount,
         "Quantity" as quantity
     from invoice_lines
 ),
@@ -21,7 +21,7 @@ final as (
         track_id,
         unit_price_amount,
         quantity,
-        (unit_price_amount * quantity)::numeric(12,2) as line_total_amount
+        {{ to_amount('unit_price_amount * quantity') }} as line_total_amount
     from renamed
 )
 

@@ -14,7 +14,7 @@ renamed as (
         "BillingState" as billing_state,
         "BillingCountry" as billing_country,
         "BillingPostalCode" as billing_postal_code,
-        "Total"::numeric(12,2) as invoice_total_amount
+        {{ to_amount('"Total"') }} as invoice_total_amount
     from invoices
 ),
 

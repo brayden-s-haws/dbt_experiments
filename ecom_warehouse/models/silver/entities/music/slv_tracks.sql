@@ -14,7 +14,7 @@ renamed as (
         "Composer" as composer,
         "Milliseconds" as duration_milliseconds,
         "Bytes" as file_size_bytes,
-        "UnitPrice"::numeric(12,2) as list_price_amount
+        {{ to_amount('"UnitPrice"') }} as list_price_amount
     from tracks
 ),
 
