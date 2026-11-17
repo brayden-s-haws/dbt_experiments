@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: int_invoice_lines_enriched
+    description: "One row per invoice line. Adds the invoice's customer and date to each line, so gold can link line-level sales to customers and dates without repeating the join. Built from slv_invoice_lines, left joined to slv_invoices, so no line is dropped if its invoice is missing. Invoice-level values such as the billing address and invoice total are deliberately left out, since repeating them on every line invites double counting."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('slv_invoice_lines')
+    columns:
+      - name: invoice_line_id
+        description: "{{ doc('invoice_line_id') }} The grain of this model: one row per value."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: invoice_id
+        description: "{{ doc('invoice_id') }} In this column, the invoice this line belongs to. Carried through from slv_invoice_lines."
+        data_type: integer
+      - name: track_id
+        description: "{{ doc('track_id') }} In this column, the track sold on this line. Carried through from slv_invoice_lines."
+        data_type: integer
+      - name: unit_price_amount
+        description: "Price per unit charged on this line. Carried through from slv_invoice_lines."
+        data_type: numeric
+      - name: quantity
+        description: "Units sold on this line. Carried through from slv_invoice_lines."
+        data_type: integer
+      - name: line_total_amount
+        description: "Line revenue, unit_price_amount times quantity. Carried through from slv_invoice_lines."
+        data_type: numeric
+      - name: customer_id
+        description: "{{ doc('customer_id') }} In this column, the customer billed on this line's invoice. Joined from slv_invoices. Null only if the line's invoice is missing, which the not_null test catches."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: invoice_date
+        description: "Date the line's invoice was issued. Joined from slv_invoices. Null only if the line's invoice is missing, which the not_null test catches."
+        data_type: date
+        data_tests:
+          - not_null
