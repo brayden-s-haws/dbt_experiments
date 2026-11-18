@@ -1,0 +1,384 @@
+version: 2
+
+models:
+  - name: slv_customers
+    description: "{{ doc('customer') }} Light renaming and cleaning over the customers data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: customer_id
+        description: "{{ doc('customer_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: first_name
+        description: "Customer given name. Not null in the source."
+        data_type: character varying
+      - name: last_name
+        description: "Customer family name. Not null in the source."
+        data_type: character varying
+      - name: customer_full_name
+        description: "Concatenation of first_name and last_name."
+        data_type: text
+      - name: company
+        description: "Employer or organization the customer belongs to. Nullable in the source. Null means no company was recorded."
+        data_type: character varying
+      - name: address
+        description: "Street address. Nullable in the source."
+        data_type: character varying
+      - name: city
+        description: "City. Nullable in the source."
+        data_type: character varying
+      - name: state
+        description: "State or province. Null reflects countries that do not use a state subdivision rather than missing data."
+        data_type: character varying
+      - name: country
+        description: "Country, as a full name rather than a code. Nullable in the source."
+        data_type: character varying
+      - name: postal_code
+        description: "Postal or ZIP code. Free text, since formats vary by country. Nullable in the source."
+        data_type: character varying
+      - name: phone
+        description: "Contact phone number, free text with country-specific formatting. Nullable in the source."
+        data_type: character varying
+      - name: fax
+        description: "Fax number. Nullable in the source."
+        data_type: character varying
+      - name: email
+        description: "Lowercased and trimmed to ensure consistency, as this is used as an identity column."
+        data_type: text
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "like '%@%'"
+      - name: support_rep_id
+        description: "{{ doc('employee_id') }} In this column, the sales support representative assigned to this customer. Foreign key to slv_employees. Nullable in the source, but tested as not null here because every customer is expected to have a support representative."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_employees')
+                field: employee_id
+
+  - name: slv_employees
+    description: "{{ doc('employee') }} Light renaming and cleaning over the employees data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: employee_id
+        description: "{{ doc('employee_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: first_name
+        description: "Employee given name. Not null in the source."
+        data_type: character varying
+      - name: last_name
+        description: "Employee family name. Not null in the source."
+        data_type: character varying
+      - name: employee_full_name
+        description: "Concatenation of first_name and last_name."
+        data_type: text
+      - name: title
+        description: "Job title. Free text in the source, not a constrained value set. Nullable in the source."
+        data_type: character varying
+      - name: manager_employee_id
+        description: "{{ doc('employee_id') }} In this column, the employee's manager. Foreign key to slv_employees itself. Null for the employee at the top of the org chart, who has no manager, so it is not tested as not null."
+        data_type: integer
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('slv_employees')
+                field: employee_id
+      - name: birth_date
+        description: "Date of birth. Stored as a midnight-only timestamp in the source and cast to date here. Nullable in the source."
+        data_type: date
+      - name: hire_date
+        description: "Date the employee was hired. Stored as a midnight-only timestamp in the source and cast to date here. Nullable in the source."
+        data_type: date
+      - name: address
+        description: "Street address. Nullable in the source."
+        data_type: character varying
+      - name: city
+        description: "City. Nullable in the source."
+        data_type: character varying
+      - name: state
+        description: "State or province. Nullable in the source."
+        data_type: character varying
+      - name: country
+        description: "Country, as a full name rather than a code. Nullable in the source."
+        data_type: character varying
+      - name: postal_code
+        description: "Postal or ZIP code. Free text, since formats vary by country. Nullable in the source."
+        data_type: character varying
+      - name: phone
+        description: "Contact phone number, free text with country-specific formatting. Nullable in the source."
+        data_type: character varying
+      - name: fax
+        description: "Fax number. Nullable in the source."
+        data_type: character varying
+      - name: email
+        description: "Employee email address. Lowercased and trimmed for consistency with customer email. Nullable in the source; the format test passes null values, since null like '%@%' is null rather than false."
+        data_type: text
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "like '%@%'"
+
+  - name: slv_invoices
+    description: "{{ doc('invoice') }} Light renaming and cleaning over the invoices data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: invoice_id
+        description: "{{ doc('invoice_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "{{ doc('customer_id') }} In this column, the customer billed on this invoice. Foreign key to slv_customers."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_customers')
+                field: customer_id
+      - name: invoice_date
+        description: "Date the invoice was issued. Stored as a midnight-only timestamp in the source and cast to date here. Not null in the source."
+        data_type: date
+      - name: billing_address
+        description: "Street address billed on this invoice. A copy taken at invoice time, so it can differ from the customer's current address. Nullable in the source."
+        data_type: character varying
+      - name: billing_city
+        description: "City billed on this invoice. A copy taken at invoice time. Nullable in the source."
+        data_type: character varying
+      - name: billing_state
+        description: "State or province billed on this invoice. A copy taken at invoice time. Null reflects countries that do not use a state subdivision rather than missing data."
+        data_type: character varying
+      - name: billing_country
+        description: "Country billed on this invoice, as a full name rather than a code. A copy taken at invoice time. Nullable in the source."
+        data_type: character varying
+      - name: billing_postal_code
+        description: "Postal or ZIP code billed on this invoice. Free text, since formats vary by country. A copy taken at invoice time. Nullable in the source."
+        data_type: character varying
+      - name: invoice_total_amount
+        description: "Invoice total. Widened from numeric(10,2) in the source to numeric(12,2), the standard for amounts. Expected to equal the sum of unit price times quantity across its invoice lines. Not null in the source. Tested as zero or greater: a zero total is allowed, but a negative one is not, since refunds are not modeled as invoices."
+        data_type: numeric
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+
+
+
+  - name: slv_invoice_lines
+    description: "{{ doc('invoice_line') }} Light renaming and cleaning over the invoice lines data from the bronze layer. All columns are renamed to use snake casing, and the line total is derived here."
+    columns:
+      - name: invoice_line_id
+        description: "{{ doc('invoice_line_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: invoice_id
+        description: "{{ doc('invoice_id') }} In this column, the invoice this line belongs to. Foreign key to slv_invoices."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_invoices')
+                field: invoice_id
+      - name: track_id
+        description: "{{ doc('track_id') }} In this column, the track sold on this line. Foreign key to slv_tracks."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_tracks')
+                field: track_id
+      - name: unit_price_amount
+        description: "Price per unit charged on this line. Captured at sale time, so it is the authoritative sale price rather than the track's list price. Widened from numeric(10,2) in the source to numeric(12,2), the standard for amounts. Not null in the source. Tested as zero or greater, matching the rule on the invoice total."
+        data_type: numeric
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+      - name: quantity
+        description: "Units sold on this line. Not null in the source. Tested as greater than zero, since a line that sells no units is not a sale."
+        data_type: integer
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+      - name: line_total_amount
+        description: "Line revenue, derived as unit_price_amount times quantity and cast to numeric(12,2). Summed across an invoice's lines, it is expected to equal that invoice's invoice_total_amount."
+        data_type: numeric
+
+  - name: slv_tracks
+    description: "{{ doc('track') }} Light renaming and cleaning over the tracks data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: track_id
+        description: "{{ doc('track_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: track_name
+        description: "Track title. Not null in the source."
+        data_type: character varying
+      - name: album_id
+        description: "{{ doc('album_id') }} In this column, the album the track belongs to. Foreign key to slv_albums. Nullable in the source, but tested as not null here because every track is expected to belong to an album."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_albums')
+                field: album_id
+      - name: media_type_id
+        description: "{{ doc('media_type_id') }} In this column, the file format the track is delivered in. Foreign key to slv_media_types. Not null in the source."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_media_types')
+                field: media_type_id
+      - name: genre_id
+        description: "{{ doc('genre_id') }} In this column, the genre the track is classified under. Foreign key to slv_genres. Nullable in the source, but tested as not null here because every track is expected to have a genre."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_genres')
+                field: genre_id
+      - name: composer
+        description: "Composer credit, free text. Can hold several names in one string with inconsistent separators, so it is kept as a single credit rather than parsed into people. Nullable in the source."
+        data_type: character varying
+      - name: duration_milliseconds
+        description: "Track length in milliseconds. Not null in the source. Tested as greater than zero, since a track with no length is not playable."
+        data_type: integer
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+      - name: file_size_bytes
+        description: "File size in bytes. Nullable in the source; the test passes null values, since null > 0 is null rather than false."
+        data_type: integer
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+      - name: list_price_amount
+        description: "Current catalog price per unit. The price actually charged lives on slv_invoice_lines.unit_price_amount; use this only for catalog pricing. Widened from numeric(10,2) in the source to numeric(12,2), the standard for amounts. Not null in the source. Tested as zero or greater."
+        data_type: numeric
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+
+  - name: slv_albums
+    description: "{{ doc('album') }} Light renaming and cleaning over the albums data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: album_id
+        description: "{{ doc('album_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: album_title
+        description: "Album title. Not null in the source."
+        data_type: character varying
+      - name: artist_id
+        description: "{{ doc('artist_id') }} In this column, the artist credited with this album. Foreign key to slv_artists. Not null in the source."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_artists')
+                field: artist_id
+
+  - name: slv_artists
+    description: "{{ doc('artist') }} Light renaming and cleaning over the artists data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: artist_id
+        description: "{{ doc('artist_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: artist_name
+        description: "Artist name. Nullable in the source."
+        data_type: character varying
+
+  - name: slv_genres
+    description: "{{ doc('genre') }} Light renaming and cleaning over the genres data from the bronze layer. All columns are renamed to use snake casing."
+    columns:
+      - name: genre_id
+        description: "{{ doc('genre_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: genre_name
+        description: "Genre name. Nullable in the source."
+        data_type: character varying
+
+  - name: slv_media_types
+    description: "{{ doc('media_type') }} Light renaming and cleaning over the media types data from the bronze layer. Adds media_category and is_protected, derived from the
+    name. All columns are renamed to use snake casing."
+    columns:
+      - name: media_type_id
+        description: "{{ doc('media_type_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: media_type_name
+        description: "Media type name. Free text that combines several facts in one string, such as whether the format is audio or video and whether it is protected. Nullable in the source."
+        data_type: character varying
+      - name: media_category
+        description: "Whether the format is audio or video. Derived from media_type_name by matching each known name exactly, so the mapping is explicit rather than guessed from patterns. A name that is not in the list, or a null name, yields null, which the not_null test catches: a new media type fails the build until someone categorizes it. Tested against accepted values audio and video."
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['audio', 'video',]
+      - name: is_protected
+        description: "Whether the format is protected by DRM. Derived from media_type_name: true when the name starts with Protected. Purchased files were sold without DRM, so they are not protected. A null name yields null, which the not_null test catches."
+        data_type: boolean
+        data_tests:
+          - not_null
+
+  - name: slv_playlists
+    description: "{{ doc('playlist') }} Light renaming and cleaning over the playlists data from the bronze layer. All columns are renamed to use snake casing. Rows are carried through unchanged: playlist names are not unique, and a playlist can have no tracks."
+    columns:
+      - name: playlist_id
+        description: "{{ doc('playlist_id') }} Carried through from the bronze layer."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: playlist_name
+        description: "Playlist name. Not unique: two playlists can share a name, so use playlist_id to identify a playlist. Tested as unique at warn severity to monitor duplicate names in the 
+        source, which are a source-system issue to raise with its owner rather than deduplicate here. Nullable in the source."
+        data_type: character varying
+        data_tests:
+          - unique:
+              config:
+                severity: warn
+
+  - name: slv_playlist_tracks
+    description: "Bridge between playlists and tracks, one row per track on a playlist. Light renaming over the playlist tracks data from the bronze layer. The key is the combination of playlist_id and track_id, and the table has no attributes of its own."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - playlist_id
+              - track_id
+    columns:
+      - name: playlist_id
+        description: "{{ doc('playlist_id') }} In this column, the playlist the track appears on. Part of the composite key. Foreign key to slv_playlists."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_playlists')
+                field: playlist_id
+      - name: track_id
+        description: "{{ doc('track_id') }} In this column, the track on the playlist. Part of the composite key. Foreign key to slv_tracks."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_tracks')
+                field: track_id
