@@ -77,13 +77,13 @@ dbt_experiments/
 │   ├── models/
 │   │   ├── bronze/
 │   │   ├── silver/
-│   │   │   ├── entities/
-│   │   │   └── intermediate/
+│   │   │   ├── entities/     # sales/, music/, people/ (one YAML + docs file for all three)
+│   │   │   └── intermediate/ # int_ joins with more than one gold consumer
 │   │   └── gold/
 │   │       ├── core/
 │   │       └── aggregates/
-│   ├── macros/
-│   ├── tests/
+│   ├── macros/               # brz_passthrough (bronze models), to_amount (money standard)
+│   ├── tests/                # singular tests (assert_<rule>.sql)
 │   └── charts/               # dbt Charts boards (Phase 7)
 │
 └── app/                      # Phase 8
@@ -150,6 +150,14 @@ dbt_experiments/
   `select * from final`, no trailing semicolons, no `select *` in silver or gold final output.
 - Columns are snake_case: `<entity>_id`, `<entity>_key` (gold surrogate), `is_` / `has_`, `<event>_at`,
   `<event>_date`, `<name>_amount` as `numeric(12,2)`, `<name>_count`, `<name>_status`.
+- Cast every amount with `{{ to_amount('<expr>') }}`, never a hand-written `::numeric(12,2)`: the macro is
+  the single definition of the money standard.
+- Generic test arguments go under `arguments:`. A per-test `config: severity: warn` is allowed in silver
+  or gold only as a deliberate monitor, with the reason in the column description.
+- Descriptions state what the schema allows ("Nullable in the source."), never what today's rows show.
+  `int_` and derived columns name their lineage instead. `int_` and fact descriptions open with the grain.
+- `int_` models exist only for joins or rollups that more than one gold model needs; a single-consumer
+  join lives in the model that uses it.
 - Bronze never renames, casts, filters, dedupes, or joins. Silver does all cleaning. Gold never
   re-cleans; fix silver instead.
 
