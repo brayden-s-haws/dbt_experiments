@@ -39,3 +39,70 @@ models:
         data_type: date
         data_tests:
           - not_null
+
+  - name: int_tracks_enriched
+    description: "One row per track. Adds each track's album, artist, genre and media type attributes, so the gold track dimension can be built as a single star dimension without walking the catalog joins. Built from slv_tracks, left joined to slv_albums, slv_genres and slv_media_types, with slv_artists joined through the album, since artists are credited on albums rather than tracks. Left joins keep every track even if a lookup is missing; the lookup ids are taken from the joined tables, so a failed join shows up as a null id, which the not_null tests catch."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('slv_tracks')
+    columns:
+      - name: track_id
+        description: "{{ doc('track_id') }} The grain of this model: one row per value."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: track_name
+        description: "Track title. Carried through from slv_tracks."
+        data_type: character varying
+      - name: composer
+        description: "Composer credit, free text that can hold several names in one string. Carried through from slv_tracks."
+        data_type: character varying
+      - name: duration_milliseconds
+        description: "Track length in milliseconds. Carried through from slv_tracks."
+        data_type: integer
+      - name: file_size_bytes
+        description: "File size in bytes. Carried through from slv_tracks."
+        data_type: integer
+      - name: list_price_amount
+        description: "Current catalog price per unit, not the price charged on a sale. Carried through from slv_tracks."
+        data_type: numeric
+      - name: album_id
+        description: "{{ doc('album_id') }} In this column, the album the track belongs to. Joined from slv_albums, so null only if the track's album is missing, which the not_null test catches."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: album_title
+        description: "Album title. Joined from slv_albums."
+        data_type: character varying
+      - name: artist_id
+        description: "{{ doc('artist_id') }} In this column, the artist credited with the track's album. Joined from slv_artists through slv_albums, so null only if the album or its artist is missing, which the not_null test catches."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: artist_name
+        description: "Artist name. Joined from slv_artists. Can be null when the artist has no recorded name, so it does not indicate a failed join."
+        data_type: character varying
+      - name: genre_id
+        description: "{{ doc('genre_id') }} In this column, the genre the track is classified under. Joined from slv_genres, so null only if the track's genre is missing, which the not_null test catches."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: genre_name
+        description: "Genre name. Joined from slv_genres. Can be null when the genre has no recorded name, so it does not indicate a failed join."
+        data_type: character varying
+      - name: media_type_id
+        description: "{{ doc('media_type_id') }} In this column, the file format the track is delivered in. Joined from slv_media_types, so null only if the track's media type is missing, which the not_null test catches."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: media_type_name
+        description: "Media type name. Joined from slv_media_types."
+        data_type: character varying
+      - name: media_category
+        description: "Whether the format is audio or video. Derived in slv_media_types and joined from there."
+        data_type: text
+      - name: is_protected
+        description: "Whether the format is protected by DRM. Derived in slv_media_types and joined from there."
+        data_type: boolean
