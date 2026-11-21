@@ -1,0 +1,77 @@
+version: 2
+
+models:
+  - name: dim_dates
+    description: "One row per calendar day. The calendar dimension for every gold fact: facts join on invoice_date = date_day. Generated with dbt_utils.date_spine rather than selected from silver, and covers whole calendar years, from January 1 of the first invoice year through December 31 of the last, so every invoice date has a row and year-level charts never show a partial first or last year. Keyed on the natural date, not a hashed surrogate, because a date never changes."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: date_day
+        description: "The calendar day. The grain of this model and its primary key; facts reference it from invoice_date."
+        data_type: date
+        data_tests:
+          - unique
+          - not_null
+        constraints:
+          - type: primary_key
+      - name: year_number
+        description: "Calendar year of date_day, for example 2011."
+        data_type: integer
+      - name: quarter_number
+        description: "Calendar quarter of date_day, 1 through 4."
+        data_type: integer
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+      - name: month_number
+        description: "Calendar month of date_day, 1 (January) through 12 (December). Sort month_name by this column, since month names sort alphabetically."
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 12
+      - name: month_name
+        description: "Full English month name with no padding, for example 'January'."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December' ]
+      - name: year_month
+        description: "Year and month as 'YYYY-MM' text, for example '2011-03'. Sorts chronologically, so it works as a chart label without a separate sort column."
+        data_type: text
+      - name: month_start_date
+        description: "First day of the month containing date_day. Use it to group by month while keeping a real date for chart axes."
+        data_type: date
+      - name: week_start_date
+        description: "Monday of the ISO week containing date_day. Weeks that begin before the first date_day in the spine have a week_start_date earlier than any row in this model."
+        data_type: date
+      - name: day_of_month
+        description: "Day of the month of date_day, 1 through 31."
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 31
+      - name: day_of_week_number
+        description: "ISO day of the week of date_day, 1 (Monday) through 7 (Sunday)."
+        data_type: integer
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ 1, 2, 3, 4, 5, 6, 7 ]
+      - name: day_of_week_name
+        description: "Full English weekday name with no padding, for example 'Monday'. Sort by day_of_week_number, since weekday names sort alphabetically."
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday' ]
+      - name: is_weekend
+        description: "True when date_day falls on a Saturday or Sunday (day_of_week_number 6 or 7)."
+        data_type: boolean

@@ -1,5 +1,16 @@
-{% set start_date = "'2009-01-01'::date" %}
-{% set end_date = "'2014-01-01'::date" %}
+{% set first_invoice_year_start = dbt_utils.get_single_value(
+    "select min(date_trunc('year', invoice_date))::date from " ~ ref('slv_invoices'),
+    default = '2009-01-01'
+) %}
+
+{% set end_year_exclusive = dbt_utils.get_single_value(
+    "select max(date_trunc('year', invoice_date + interval '1 year'))::date from " ~ ref('slv_invoices'),
+    default = '2014-01-01'
+) %}
+
+{% set start_date = "'" ~ first_invoice_year_start ~ "'::date" %}
+
+{% set end_date = "'" ~ end_year_exclusive ~ "'::date" %}
 
 with
 
