@@ -75,3 +75,122 @@ models:
       - name: is_weekend
         description: "True when date_day falls on a Saturday or Sunday (day_of_week_number 6 or 7)."
         data_type: boolean
+
+  - name: dim_tracks
+    description: "{{ doc('track') }} One row per track in the catalog, including tracks that have never sold. The track dimension for fct_invoice_lines, which joins on track_key. Built from int_tracks_enriched, so album, artist, genre and media type attributes sit on each track and charts never walk the catalog joins. Descriptive attributes only; sales measures come from the facts."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('int_tracks_enriched')
+    columns:
+      - name: track_key
+        description: "Surrogate key for the track, an md5 hash of track_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key; facts reference it from track_key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: track_id
+        description: "{{ doc('track_id') }} The natural key, one row per value. Carried through from int_tracks_enriched."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: track_name
+        description: "Track title. Carried through from int_tracks_enriched."
+        data_type: character varying
+      - name: composer
+        description: "Composer credit, free text that can hold several names in one string. Carried through from int_tracks_enriched."
+        data_type: character varying
+      - name: duration_milliseconds
+        description: "Track length in milliseconds. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: file_size_bytes
+        description: "File size in bytes. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: list_price_amount
+        description: "Current catalog price per unit. An attribute of the track, not revenue and not the price charged on a sale: for sales use unit_price_amount or line_total_amount on fct_invoice_lines. Carried through from int_tracks_enriched."
+        data_type: numeric(12,2)
+      - name: album_id
+        description: "{{ doc('album_id') }} In this column, the album the track belongs to. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: album_title
+        description: "Album title. Carried through from int_tracks_enriched."
+        data_type: character varying
+      - name: artist_id
+        description: "{{ doc('artist_id') }} In this column, the artist credited with the track's album. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: artist_name
+        description: "Artist name. Carried through from int_tracks_enriched. Can be null when the artist has no recorded name; group by artist_id to keep such artists distinct."
+        data_type: character varying
+      - name: genre_id
+        description: "{{ doc('genre_id') }} In this column, the genre the track is classified under. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: genre_name
+        description: "Genre name. Carried through from int_tracks_enriched. Can be null when the genre has no recorded name."
+        data_type: character varying
+      - name: media_type_id
+        description: "{{ doc('media_type_id') }} In this column, the file format the track is delivered in. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: media_type_name
+        description: "Media type name. Carried through from int_tracks_enriched."
+        data_type: character varying
+      - name: media_category
+        description: "Whether the format is audio or video. Derived in slv_media_types and carried through from int_tracks_enriched."
+        data_type: text
+      - name: is_protected
+        description: "Whether the format is protected by DRM. Derived in slv_media_types and carried through from int_tracks_enriched."
+        data_type: boolean
+
+  - name: dim_employees
+    description: "{{ doc('employee') }} One row per employee. The employee dimension; dim_customers references it from support_rep_employee_key for each customer's current support representative. No fact links to it directly, since the support rep assignment is current rather than the rep at time of sale. The reporting line is flattened to the direct manager, joined from slv_employees onto itself, so the manager's name and title sit on each row. Descriptive attributes only."
+    columns:
+      - name: employee_key
+        description: "Surrogate key for the employee, an md5 hash of employee_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key."
+        data_type: TODO
+      - name: employee_id
+        description: "{{ doc('employee_id') }} The natural key, one row per value. Carried through from slv_employees."
+        data_type: TODO
+      - name: first_name
+        description: "Employee given name. Carried through from slv_employees."
+        data_type: TODO
+      - name: last_name
+        description: "Employee family name. Carried through from slv_employees."
+        data_type: TODO
+      - name: employee_full_name
+        description: "First and last name combined. Carried through from slv_employees."
+        data_type: TODO
+      - name: title
+        description: "Job title, free text rather than a constrained value set. Carried through from slv_employees."
+        data_type: TODO
+      - name: hire_date
+        description: "Date the employee was hired. Carried through from slv_employees."
+        data_type: TODO
+      - name: city
+        description: "City of the employee's address. Carried through from slv_employees."
+        data_type: TODO
+      - name: state
+        description: "State or province of the employee's address. Carried through from slv_employees."
+        data_type: TODO
+      - name: country
+        description: "Country of the employee's address. Carried through from slv_employees."
+        data_type: TODO
+      - name: email
+        description: "Employee email address, lowercased and trimmed in silver. Carried through from slv_employees."
+        data_type: TODO
+      - name: manager_employee_key
+        description: "Surrogate key of the employee's direct manager, referencing employee_key in this same model. Built from manager_employee_id with the same hash as employee_key, and left null when manager_employee_id is null (the employee at the top of the org chart), so it never points at a row that does not exist. Not tested as not null for that reason."
+        data_type: TODO
+      - name: manager_employee_id
+        description: "{{ doc('employee_id') }} In this column, the employee's direct manager. Carried through from slv_employees. Null for the employee at the top of the org chart."
+        data_type: TODO
+      - name: manager_full_name
+        description: "Full name of the employee's direct manager. Joined from slv_employees through manager_employee_id. Null when the employee has no manager."
+        data_type: TODO
+      - name: manager_title
+        description: "Job title of the employee's direct manager. Joined from slv_employees through manager_employee_id. Null when the employee has no manager."
+        data_type: TODO
