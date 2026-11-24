@@ -342,3 +342,68 @@ models:
       - name: line_total_amount
         description: "Line revenue, unit_price_amount times quantity. Additive across any dimension: sum it for revenue. Summed across an invoice's lines, it is expected to equal that invoice's invoice_total_amount on fct_invoices, which the silver test assert_invoice_total_equals_line_total checks. Carried through from int_invoice_lines_enriched."
         data_type: numeric(12,2)
+
+  - name: fct_invoices
+    description: "One row per invoice. The sales fact at order grain, linked to dim_dates through invoice_date and dim_customers through customer_key. Use it for order-level questions (orders per month, average order value, basket size) without a count(distinct invoice_id), and for where each order was billed. Built from slv_invoices, with the line count rolled up from slv_invoice_lines to one row per invoice before the join, so the join cannot fan out. Has no track link, since an invoice can hold many tracks; track-level analysis uses fct_invoice_lines, which shares invoice_id for drilling across."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('slv_invoices')
+    columns:
+      - name: invoice_key
+        description: "Surrogate key for the invoice, an md5 hash of invoice_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: invoice_id
+        description: "{{ doc('invoice_id') }} The natural key, one row per value. A degenerate dimension that matches invoice_id on fct_invoice_lines for drilling across. Carried through from slv_invoices."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: invoice_date
+        description: "Date the invoice was issued. Foreign key to date_day in dim_dates. Carried through from slv_invoices."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_day
+      - name: customer_key
+        description: "Foreign key to customer_key in dim_customers: the customer billed on this invoice. An md5 hash of customer_id, built the same way as in dim_customers, so it matches without a join."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+      - name: billing_city
+        description: "City the invoice was billed to, captured at sale time. Can differ from the customer's current city on dim_customers. Carried through from slv_invoices."
+        data_type: character varying
+      - name: billing_state
+        description: "State or province the invoice was billed to, captured at sale time. Null where the country has no state or province subdivision. Carried through from slv_invoices."
+        data_type: character varying
+      - name: billing_country
+        description: "Country the invoice was billed to, captured at sale time. Can differ from the customer's current country on dim_customers; use this column for sales by geography. Carried through from slv_invoices."
+        data_type: character varying
+      - name: billing_postal_code
+        description: "Postal code the invoice was billed to, captured at sale time. Carried through from slv_invoices."
+        data_type: character varying
+      - name: invoice_line_count
+        description: "Number of lines on the invoice. Rolled up from slv_invoice_lines as a count per invoice_id, and 0 if an invoice has no lines. Tested as at least 1, since an invoice with no lines is not a sale."
+        data_type: integer
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 1"
+      - name: invoice_total_amount
+        description: "Invoice total as recorded at sale time. Additive across invoices: sum it for revenue at order grain. Expected to equal the sum of line_total_amount for the invoice's lines on fct_invoice_lines, which the silver test assert_invoice_total_equals_line_total checks. Never join it onto line grain, where it would count once per line. Carried through from slv_invoices."
+        data_type: numeric(12,2)
