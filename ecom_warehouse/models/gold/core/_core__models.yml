@@ -278,3 +278,67 @@ models:
       - name: support_rep_full_name
         description: "Full name of the customer's current support representative. Joined from slv_employees through support_rep_id."
         data_type: text
+
+  - name: fct_invoice_lines
+    description: "One row per invoice line. The sales fact at its finest grain: each row is one track sold on one invoice, linked to dim_dates through invoice_date, dim_customers through customer_key and dim_tracks through track_key. Built from int_invoice_lines_enriched with no joins, since the dimension keys are deterministic hashes of the same ids the dimensions hash. Use it for revenue and units by track, album, artist, genre, media type, customer or date. Invoice-level values such as invoice_total_amount and billing location are left out, because repeating them on every line double counts when summed; they live on fct_invoices."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('int_invoice_lines_enriched')
+    columns:
+      - name: invoice_line_key
+        description: "Surrogate key for the invoice line, an md5 hash of invoice_line_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: invoice_line_id
+        description: "{{ doc('invoice_line_id') }} The natural key, one row per value. Carried through from int_invoice_lines_enriched."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: invoice_id
+        description: "{{ doc('invoice_id') }} In this column, the invoice this line belongs to. A degenerate dimension: it has no dimension table of its own, but groups lines into invoices and matches invoice_id on fct_invoices for drilling across. Carried through from int_invoice_lines_enriched."
+        data_type: integer
+      - name: invoice_date
+        description: "Date the line's invoice was issued. Foreign key to date_day in dim_dates. Carried through from int_invoice_lines_enriched, which joined it from slv_invoices."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_day
+      - name: customer_key
+        description: "Foreign key to customer_key in dim_customers: the customer billed on this line's invoice. An md5 hash of customer_id, built the same way as in dim_customers, so it matches without a join."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+      - name: track_key
+        description: "Foreign key to track_key in dim_tracks: the track sold on this line. An md5 hash of track_id, built the same way as in dim_tracks, so it matches without a join."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tracks')
+                field: track_key
+      - name: unit_price_amount
+        description: "Price per unit charged on this line, captured at sale time. The authoritative sale price, unlike list_price_amount on dim_tracks, which is the current catalog price. Carried through from int_invoice_lines_enriched."
+        data_type: numeric(12,2)
+      - name: quantity
+        description: "Units sold on this line. Additive: sum it for units sold. Carried through from int_invoice_lines_enriched."
+        data_type: integer
+      - name: line_total_amount
+        description: "Line revenue, unit_price_amount times quantity. Additive across any dimension: sum it for revenue. Summed across an invoice's lines, it is expected to equal that invoice's invoice_total_amount on fct_invoices, which the silver test assert_invoice_total_equals_line_total checks. Carried through from int_invoice_lines_enriched."
+        data_type: numeric(12,2)
