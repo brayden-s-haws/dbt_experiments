@@ -148,49 +148,133 @@ models:
 
   - name: dim_employees
     description: "{{ doc('employee') }} One row per employee. The employee dimension; dim_customers references it from support_rep_employee_key for each customer's current support representative. No fact links to it directly, since the support rep assignment is current rather than the rep at time of sale. The reporting line is flattened to the direct manager, joined from slv_employees onto itself, so the manager's name and title sit on each row. Descriptive attributes only."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('slv_employees')
     columns:
       - name: employee_key
         description: "Surrogate key for the employee, an md5 hash of employee_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key."
-        data_type: TODO
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
       - name: employee_id
         description: "{{ doc('employee_id') }} The natural key, one row per value. Carried through from slv_employees."
-        data_type: TODO
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
       - name: first_name
         description: "Employee given name. Carried through from slv_employees."
-        data_type: TODO
+        data_type: character varying
       - name: last_name
         description: "Employee family name. Carried through from slv_employees."
-        data_type: TODO
+        data_type: character varying
       - name: employee_full_name
         description: "First and last name combined. Carried through from slv_employees."
-        data_type: TODO
+        data_type: text
       - name: title
         description: "Job title, free text rather than a constrained value set. Carried through from slv_employees."
-        data_type: TODO
+        data_type: character varying
       - name: hire_date
         description: "Date the employee was hired. Carried through from slv_employees."
-        data_type: TODO
+        data_type: date
       - name: city
         description: "City of the employee's address. Carried through from slv_employees."
-        data_type: TODO
+        data_type: character varying
       - name: state
         description: "State or province of the employee's address. Carried through from slv_employees."
-        data_type: TODO
+        data_type: character varying
       - name: country
         description: "Country of the employee's address. Carried through from slv_employees."
-        data_type: TODO
+        data_type: character varying
       - name: email
         description: "Employee email address, lowercased and trimmed in silver. Carried through from slv_employees."
-        data_type: TODO
+        data_type: text
       - name: manager_employee_key
         description: "Surrogate key of the employee's direct manager, referencing employee_key in this same model. Built from manager_employee_id with the same hash as employee_key, and left null when manager_employee_id is null (the employee at the top of the org chart), so it never points at a row that does not exist. Not tested as not null for that reason."
-        data_type: TODO
+        data_type: text
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_key
       - name: manager_employee_id
         description: "{{ doc('employee_id') }} In this column, the employee's direct manager. Carried through from slv_employees. Null for the employee at the top of the org chart."
-        data_type: TODO
+        data_type: integer
       - name: manager_full_name
         description: "Full name of the employee's direct manager. Joined from slv_employees through manager_employee_id. Null when the employee has no manager."
-        data_type: TODO
+        data_type: text
       - name: manager_title
         description: "Job title of the employee's direct manager. Joined from slv_employees through manager_employee_id. Null when the employee has no manager."
-        data_type: TODO
+        data_type: character varying
+
+  - name: dim_customers
+    description: "{{ doc('customer') }} One row per customer. The customer dimension for fct_invoices and fct_invoice_lines, which join on customer_key. Carries each customer's current support representative, as a key to dim_employees and a copied name, so most queries need no second join. The support rep is the current assignment, not the rep at time of sale, which is why it lives here and not on the facts. Descriptive attributes only: counts and spend come from the facts. Street address, phone and fax are left out of gold."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('slv_customers')
+    columns:
+      - name: customer_key
+        description: "Surrogate key for the customer, an md5 hash of customer_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key; facts reference it from customer_key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: customer_id
+        description: "{{ doc('customer_id') }} The natural key, one row per value. Carried through from slv_customers."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: first_name
+        description: "Customer given name. Carried through from slv_customers."
+        data_type: character varying
+      - name: last_name
+        description: "Customer family name. Carried through from slv_customers."
+        data_type: character varying
+      - name: customer_full_name
+        description: "First and last name combined. Carried through from slv_customers."
+        data_type: text
+      - name: company
+        description: "Company the customer belongs to. Carried through from slv_customers. Null means no company was recorded."
+        data_type: character varying
+      - name: city
+        description: "City of the customer's current address. Carried through from slv_customers. For where an order was billed, use billing_city on fct_invoices."
+        data_type: character varying
+      - name: state
+        description: "State or province of the customer's current address. Carried through from slv_customers. Null where the country has no state or province subdivision."
+        data_type: character varying
+      - name: country
+        description: "Country of the customer's current address. Carried through from slv_customers. For where an order was billed, use billing_country on fct_invoices."
+        data_type: character varying
+      - name: postal_code
+        description: "Postal code of the customer's current address. Carried through from slv_customers."
+        data_type: character varying
+      - name: email
+        description: "Customer email address, lowercased and trimmed in silver. Carried through from slv_customers."
+        data_type: text
+      - name: support_rep_employee_key
+        description: "Surrogate key of the customer's current support representative, referencing employee_key in dim_employees. Built from slv_customers.support_rep_id with the same hash as employee_key. The current assignment, not the rep at the time of any sale. Tested not null because every customer is expected to have a support representative."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_key
+      - name: support_rep_full_name
+        description: "Full name of the customer's current support representative. Joined from slv_employees through support_rep_id."
+        data_type: text
