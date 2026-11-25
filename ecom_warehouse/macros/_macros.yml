@@ -1,0 +1,35 @@
+version: 2
+
+macros:
+  - name: brz_passthrough
+    description: >
+      Pulls every column from the source table, preserving their data types and CamelCase naming. Reads
+      the column list from `_sources.yml`, not the live table, so a column missing from the YAML will be
+      missing from the bronze view. Quotes every identifier, which is what keeps the CamelCase names
+      intact. Raises a compile error if the source is not declared.
+    arguments:
+      - name: source_name
+        type: string
+        description: The source's name as declared in `_sources.yml`.
+      - name: table_name
+        type: string
+        description: The name of a table declared under that source in `_sources.yml`.
+
+  - name: to_amount
+    description: >
+      Casts an expression to `numeric(12,2)`. The single definition of the project's money standard:
+      every amount column is cast through this macro, never with a hand-written cast.
+    arguments:
+      - name: value
+        type: string
+        description: >
+          A SQL expression passed as a string, such as a column name or `quantity * unit_price`.
+
+  - name: revenue
+    description: >
+      The single definition of revenue in the project: the sum of `line_total_amount`. It renders an
+      aggregate expression, so it must be used in a query with a `group by` that selects from
+      `fct_invoice_lines` or another relation that carries `line_total_amount`. Empty groups return 0,
+      not null, so left joins (from a date spine or `dim_tracks`) show zero revenue. Casts through
+      `to_amount`, so the output is `numeric(12,2)`. Never sum `invoice_total_amount` for revenue:
+      invoice-grain aggregates also build from lines and count invoices with `count(distinct invoice_id)`.
