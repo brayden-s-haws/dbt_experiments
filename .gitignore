@@ -2,6 +2,7 @@
 # Local planning doc
 # ---------------------------------------------------------------------------
 PROJECT_PLAN.md
+ecom_warehouse/gold_design.md
 
 # ---------------------------------------------------------------------------
 # Secrets
@@ -14,6 +15,9 @@ PROJECT_PLAN.md
 
 # Streamlit secrets live here with the other credentials, not in the Streamlit section below.
 .streamlit/secrets.toml
+
+# AI Assistant MCP configuration (contains database connection strings)
+.ai/mcp/mcp.json
 
 # ---------------------------------------------------------------------------
 # Python

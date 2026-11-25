@@ -73,6 +73,7 @@ dbt_experiments/
 │   ├── dbt_project.yml
 │   ├── profiles.yml          # dev (dbt_user) + reader (app_reader) targets
 │   ├── packages.yml
+│   ├── gold_design.md        # gitignored, local only: star design (grains, keys, decisions)
 │   ├── seeds/                # ref_* mapping seeds if needed
 │   ├── models/
 │   │   ├── bronze/
@@ -80,8 +81,8 @@ dbt_experiments/
 │   │   │   ├── entities/     # sales/, music/, people/ (one YAML + docs file for all three)
 │   │   │   └── intermediate/ # int_ joins with more than one gold consumer
 │   │   └── gold/
-│   │       ├── core/
-│   │       └── aggregates/
+│   │       ├── core/         # dim_dates, dim_tracks, dim_customers, dim_employees, fct_invoice_lines, fct_invoices
+│   │       └── aggregates/   # agg_ models (Phase 7)
 │   ├── macros/               # brz_passthrough (bronze models), to_amount (money standard)
 │   ├── tests/                # singular tests (assert_<rule>.sql)
 │   └── charts/               # dbt Charts boards (Phase 7)
@@ -159,7 +160,20 @@ dbt_experiments/
 - `int_` models exist only for joins or rollups that more than one gold model needs; a single-consumer
   join lives in the model that uses it.
 - Bronze never renames, casts, filters, dedupes, or joins. Silver does all cleaning. Gold never
-  re-cleans; fix silver instead.
+  re-cleans or re-tests what silver guarantees; fix silver instead.
+
+**Gold specifics**
+
+- Dimensions carry descriptive attributes only, no measures. Counts and spend come from facts or `agg_`.
+- Keys are `{{ dbt_utils.generate_surrogate_key(['<qualified col>']) }}` (`text`). Facts compute dimension
+  keys from the same ids, so a fact never `ref`s a dimension. A key built from a nullable column is wrapped
+  `case when <col> is not null then <key> end`, since the macro hashes null to a non-null value.
+- `dim_dates` is the one exception: keyed on `date_day` (`date`), no hash; facts carry `invoice_date`.
+- Enforced contracts create the table from the YAML types: write `numeric(12,2)` in full on amounts, leave
+  `character varying` without a length.
+- Constraints: `primary_key` on each model's key, **no `foreign_key`** (dbt's rebuild drops them with
+  `cascade`). `relationships` tests are the foreign key check.
+- When a rollup meets a finer-grained table, aggregate to the join key in its own CTE before joining.
 
 ## Secrets Rules
 

@@ -1,0 +1,409 @@
+version: 2
+
+models:
+  - name: dim_dates
+    description: "One row per calendar day. The calendar dimension for every gold fact: facts join on invoice_date = date_day. Generated with dbt_utils.date_spine rather than selected from silver, and covers whole calendar years, from January 1 of the first invoice year through December 31 of the last, so every invoice date has a row and year-level charts never show a partial first or last year. Keyed on the natural date, not a hashed surrogate, because a date never changes."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: date_day
+        description: "The calendar day. The grain of this model and its primary key; facts reference it from invoice_date."
+        data_type: date
+        data_tests:
+          - unique
+          - not_null
+        constraints:
+          - type: primary_key
+      - name: year_number
+        description: "Calendar year of date_day, for example 2011."
+        data_type: integer
+      - name: quarter_number
+        description: "Calendar quarter of date_day, 1 through 4."
+        data_type: integer
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+      - name: month_number
+        description: "Calendar month of date_day, 1 (January) through 12 (December). Sort month_name by this column, since month names sort alphabetically."
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 12
+      - name: month_name
+        description: "Full English month name with no padding, for example 'January'."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December' ]
+      - name: year_month
+        description: "Year and month as 'YYYY-MM' text, for example '2011-03'. Sorts chronologically, so it works as a chart label without a separate sort column."
+        data_type: text
+      - name: month_start_date
+        description: "First day of the month containing date_day. Use it to group by month while keeping a real date for chart axes."
+        data_type: date
+      - name: week_start_date
+        description: "Monday of the ISO week containing date_day. Weeks that begin before the first date_day in the spine have a week_start_date earlier than any row in this model."
+        data_type: date
+      - name: day_of_month
+        description: "Day of the month of date_day, 1 through 31."
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 31
+      - name: day_of_week_number
+        description: "ISO day of the week of date_day, 1 (Monday) through 7 (Sunday)."
+        data_type: integer
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ 1, 2, 3, 4, 5, 6, 7 ]
+      - name: day_of_week_name
+        description: "Full English weekday name with no padding, for example 'Monday'. Sort by day_of_week_number, since weekday names sort alphabetically."
+        data_type: text
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday' ]
+      - name: is_weekend
+        description: "True when date_day falls on a Saturday or Sunday (day_of_week_number 6 or 7)."
+        data_type: boolean
+
+  - name: dim_tracks
+    description: "{{ doc('track') }} One row per track in the catalog, including tracks that have never sold. The track dimension for fct_invoice_lines, which joins on track_key. Built from int_tracks_enriched, so album, artist, genre and media type attributes sit on each track and charts never walk the catalog joins. Descriptive attributes only; sales measures come from the facts."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('int_tracks_enriched')
+    columns:
+      - name: track_key
+        description: "Surrogate key for the track, an md5 hash of track_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key; facts reference it from track_key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: track_id
+        description: "{{ doc('track_id') }} The natural key, one row per value. Carried through from int_tracks_enriched."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: track_name
+        description: "Track title. Carried through from int_tracks_enriched."
+        data_type: character varying
+      - name: composer
+        description: "Composer credit, free text that can hold several names in one string. Carried through from int_tracks_enriched."
+        data_type: character varying
+      - name: duration_milliseconds
+        description: "Track length in milliseconds. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: file_size_bytes
+        description: "File size in bytes. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: list_price_amount
+        description: "Current catalog price per unit. An attribute of the track, not revenue and not the price charged on a sale: for sales use unit_price_amount or line_total_amount on fct_invoice_lines. Carried through from int_tracks_enriched."
+        data_type: numeric(12,2)
+      - name: album_id
+        description: "{{ doc('album_id') }} In this column, the album the track belongs to. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: album_title
+        description: "Album title. Carried through from int_tracks_enriched."
+        data_type: character varying
+      - name: artist_id
+        description: "{{ doc('artist_id') }} In this column, the artist credited with the track's album. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: artist_name
+        description: "Artist name. Carried through from int_tracks_enriched. Can be null when the artist has no recorded name; group by artist_id to keep such artists distinct."
+        data_type: character varying
+      - name: genre_id
+        description: "{{ doc('genre_id') }} In this column, the genre the track is classified under. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: genre_name
+        description: "Genre name. Carried through from int_tracks_enriched. Can be null when the genre has no recorded name."
+        data_type: character varying
+      - name: media_type_id
+        description: "{{ doc('media_type_id') }} In this column, the file format the track is delivered in. Carried through from int_tracks_enriched."
+        data_type: integer
+      - name: media_type_name
+        description: "Media type name. Carried through from int_tracks_enriched."
+        data_type: character varying
+      - name: media_category
+        description: "Whether the format is audio or video. Derived in slv_media_types and carried through from int_tracks_enriched."
+        data_type: text
+      - name: is_protected
+        description: "Whether the format is protected by DRM. Derived in slv_media_types and carried through from int_tracks_enriched."
+        data_type: boolean
+
+  - name: dim_employees
+    description: "{{ doc('employee') }} One row per employee. The employee dimension; dim_customers references it from support_rep_employee_key for each customer's current support representative. No fact links to it directly, since the support rep assignment is current rather than the rep at time of sale. The reporting line is flattened to the direct manager, joined from slv_employees onto itself, so the manager's name and title sit on each row. Descriptive attributes only."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('slv_employees')
+    columns:
+      - name: employee_key
+        description: "Surrogate key for the employee, an md5 hash of employee_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: employee_id
+        description: "{{ doc('employee_id') }} The natural key, one row per value. Carried through from slv_employees."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: first_name
+        description: "Employee given name. Carried through from slv_employees."
+        data_type: character varying
+      - name: last_name
+        description: "Employee family name. Carried through from slv_employees."
+        data_type: character varying
+      - name: employee_full_name
+        description: "First and last name combined. Carried through from slv_employees."
+        data_type: text
+      - name: title
+        description: "Job title, free text rather than a constrained value set. Carried through from slv_employees."
+        data_type: character varying
+      - name: hire_date
+        description: "Date the employee was hired. Carried through from slv_employees."
+        data_type: date
+      - name: city
+        description: "City of the employee's address. Carried through from slv_employees."
+        data_type: character varying
+      - name: state
+        description: "State or province of the employee's address. Carried through from slv_employees."
+        data_type: character varying
+      - name: country
+        description: "Country of the employee's address. Carried through from slv_employees."
+        data_type: character varying
+      - name: email
+        description: "Employee email address, lowercased and trimmed in silver. Carried through from slv_employees."
+        data_type: text
+      - name: manager_employee_key
+        description: "Surrogate key of the employee's direct manager, referencing employee_key in this same model. Built from manager_employee_id with the same hash as employee_key, and left null when manager_employee_id is null (the employee at the top of the org chart), so it never points at a row that does not exist. Not tested as not null for that reason."
+        data_type: text
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_key
+      - name: manager_employee_id
+        description: "{{ doc('employee_id') }} In this column, the employee's direct manager. Carried through from slv_employees. Null for the employee at the top of the org chart."
+        data_type: integer
+      - name: manager_full_name
+        description: "Full name of the employee's direct manager. Joined from slv_employees through manager_employee_id. Null when the employee has no manager."
+        data_type: text
+      - name: manager_title
+        description: "Job title of the employee's direct manager. Joined from slv_employees through manager_employee_id. Null when the employee has no manager."
+        data_type: character varying
+
+  - name: dim_customers
+    description: "{{ doc('customer') }} One row per customer. The customer dimension for fct_invoices and fct_invoice_lines, which join on customer_key. Carries each customer's current support representative, as a key to dim_employees and a copied name, so most queries need no second join. The support rep is the current assignment, not the rep at time of sale, which is why it lives here and not on the facts. Descriptive attributes only: counts and spend come from the facts. Street address, phone and fax are left out of gold."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('slv_customers')
+    columns:
+      - name: customer_key
+        description: "Surrogate key for the customer, an md5 hash of customer_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key; facts reference it from customer_key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: customer_id
+        description: "{{ doc('customer_id') }} The natural key, one row per value. Carried through from slv_customers."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: first_name
+        description: "Customer given name. Carried through from slv_customers."
+        data_type: character varying
+      - name: last_name
+        description: "Customer family name. Carried through from slv_customers."
+        data_type: character varying
+      - name: customer_full_name
+        description: "First and last name combined. Carried through from slv_customers."
+        data_type: text
+      - name: company
+        description: "Company the customer belongs to. Carried through from slv_customers. Null means no company was recorded."
+        data_type: character varying
+      - name: city
+        description: "City of the customer's current address. Carried through from slv_customers. For where an order was billed, use billing_city on fct_invoices."
+        data_type: character varying
+      - name: state
+        description: "State or province of the customer's current address. Carried through from slv_customers. Null where the country has no state or province subdivision."
+        data_type: character varying
+      - name: country
+        description: "Country of the customer's current address. Carried through from slv_customers. For where an order was billed, use billing_country on fct_invoices."
+        data_type: character varying
+      - name: postal_code
+        description: "Postal code of the customer's current address. Carried through from slv_customers."
+        data_type: character varying
+      - name: email
+        description: "Customer email address, lowercased and trimmed in silver. Carried through from slv_customers."
+        data_type: text
+      - name: support_rep_employee_key
+        description: "Surrogate key of the customer's current support representative, referencing employee_key in dim_employees. Built from slv_customers.support_rep_id with the same hash as employee_key. The current assignment, not the rep at the time of any sale. Tested not null because every customer is expected to have a support representative."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_key
+      - name: support_rep_full_name
+        description: "Full name of the customer's current support representative. Joined from slv_employees through support_rep_id."
+        data_type: text
+
+  - name: fct_invoice_lines
+    description: "One row per invoice line. The sales fact at its finest grain: each row is one track sold on one invoice, linked to dim_dates through invoice_date, dim_customers through customer_key and dim_tracks through track_key. Built from int_invoice_lines_enriched with no joins, since the dimension keys are deterministic hashes of the same ids the dimensions hash. Use it for revenue and units by track, album, artist, genre, media type, customer or date. Invoice-level values such as invoice_total_amount and billing location are left out, because repeating them on every line double counts when summed; they live on fct_invoices."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('int_invoice_lines_enriched')
+    columns:
+      - name: invoice_line_key
+        description: "Surrogate key for the invoice line, an md5 hash of invoice_line_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: invoice_line_id
+        description: "{{ doc('invoice_line_id') }} The natural key, one row per value. Carried through from int_invoice_lines_enriched."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: invoice_id
+        description: "{{ doc('invoice_id') }} In this column, the invoice this line belongs to. A degenerate dimension: it has no dimension table of its own, but groups lines into invoices and matches invoice_id on fct_invoices for drilling across. Carried through from int_invoice_lines_enriched."
+        data_type: integer
+      - name: invoice_date
+        description: "Date the line's invoice was issued. Foreign key to date_day in dim_dates. Carried through from int_invoice_lines_enriched, which joined it from slv_invoices."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_day
+      - name: customer_key
+        description: "Foreign key to customer_key in dim_customers: the customer billed on this line's invoice. An md5 hash of customer_id, built the same way as in dim_customers, so it matches without a join."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+      - name: track_key
+        description: "Foreign key to track_key in dim_tracks: the track sold on this line. An md5 hash of track_id, built the same way as in dim_tracks, so it matches without a join."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tracks')
+                field: track_key
+      - name: unit_price_amount
+        description: "Price per unit charged on this line, captured at sale time. The authoritative sale price, unlike list_price_amount on dim_tracks, which is the current catalog price. Carried through from int_invoice_lines_enriched."
+        data_type: numeric(12,2)
+      - name: quantity
+        description: "Units sold on this line. Additive: sum it for units sold. Carried through from int_invoice_lines_enriched."
+        data_type: integer
+      - name: line_total_amount
+        description: "Line revenue, unit_price_amount times quantity. Additive across any dimension: sum it for revenue. Summed across an invoice's lines, it is expected to equal that invoice's invoice_total_amount on fct_invoices, which the silver test assert_invoice_total_equals_line_total checks. Carried through from int_invoice_lines_enriched."
+        data_type: numeric(12,2)
+
+  - name: fct_invoices
+    description: "One row per invoice. The sales fact at order grain, linked to dim_dates through invoice_date and dim_customers through customer_key. Use it for order-level questions (orders per month, average order value, basket size) without a count(distinct invoice_id), and for where each order was billed. Built from slv_invoices, with the line count rolled up from slv_invoice_lines to one row per invoice before the join, so the join cannot fan out. Has no track link, since an invoice can hold many tracks; track-level analysis uses fct_invoice_lines, which shares invoice_id for drilling across."
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('slv_invoices')
+    columns:
+      - name: invoice_key
+        description: "Surrogate key for the invoice, an md5 hash of invoice_id built with dbt_utils.generate_surrogate_key. The grain of this model and its primary key."
+        data_type: text
+        data_tests:
+          - not_null
+          - unique
+        constraints:
+          - type: primary_key
+      - name: invoice_id
+        description: "{{ doc('invoice_id') }} The natural key, one row per value. A degenerate dimension that matches invoice_id on fct_invoice_lines for drilling across. Carried through from slv_invoices."
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+      - name: invoice_date
+        description: "Date the invoice was issued. Foreign key to date_day in dim_dates. Carried through from slv_invoices."
+        data_type: date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_day
+      - name: customer_key
+        description: "Foreign key to customer_key in dim_customers: the customer billed on this invoice. An md5 hash of customer_id, built the same way as in dim_customers, so it matches without a join."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+      - name: billing_city
+        description: "City the invoice was billed to, captured at sale time. Can differ from the customer's current city on dim_customers. Carried through from slv_invoices."
+        data_type: character varying
+      - name: billing_state
+        description: "State or province the invoice was billed to, captured at sale time. Null where the country has no state or province subdivision. Carried through from slv_invoices."
+        data_type: character varying
+      - name: billing_country
+        description: "Country the invoice was billed to, captured at sale time. Can differ from the customer's current country on dim_customers; use this column for sales by geography. Carried through from slv_invoices."
+        data_type: character varying
+      - name: billing_postal_code
+        description: "Postal code the invoice was billed to, captured at sale time. Carried through from slv_invoices."
+        data_type: character varying
+      - name: invoice_line_count
+        description: "Number of lines on the invoice. Rolled up from slv_invoice_lines as a count per invoice_id, and 0 if an invoice has no lines. Tested as at least 1, since an invoice with no lines is not a sale."
+        data_type: integer
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 1"
+      - name: invoice_total_amount
+        description: "Invoice total as recorded at sale time. Additive across invoices: sum it for revenue at order grain. Expected to equal the sum of line_total_amount for the invoice's lines on fct_invoice_lines, which the silver test assert_invoice_total_equals_line_total checks. Never join it onto line grain, where it would count once per line. Carried through from slv_invoices."
+        data_type: numeric(12,2)
