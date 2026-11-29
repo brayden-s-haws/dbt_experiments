@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: agg_monthly_sales
+    description: "One row per calendar month. The monthly sales trend: revenue, orders, customers and units for every month in dim_dates. Built from dim_dates left joined to fct_invoice_lines and grouped to month, so a month with no sales still has a row, with zero revenue and zero counts, rather than going missing from a trend chart. Revenue comes from the revenue() macro, the project's single definition of the metric. Expected to sum to the same revenue as fct_invoice_lines. Additive columns (revenue_amount, invoice_count, units_sold_count) can be summed to quarter or year; active_customer_count and average_order_amount cannot, so re-derive them from the facts or from revenue and invoice counts instead."
+    columns:
+      - name: month_start_date
+        description: "First day of the calendar month. The grain of this model and its primary key. Joined from month_start_date in dim_dates, so it works as a real date for chart axes."
+        data_type: date
+        data_tests:
+          - unique
+          - not_null
+      - name: year_month
+        description: "Year and month as 'YYYY-MM' text, for example '2011-03'. Sorts chronologically, so it works as a chart label without a separate sort column. Joined from year_month in dim_dates."
+        data_type: text
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Revenue for the month: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a month with no sales, never null. Additive: sum it to roll up to quarter or year."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: invoice_count
+        description: "Number of invoices issued in the month: distinct invoice_id from fct_invoice_lines. Zero for a month with no sales. Additive, since each invoice falls in exactly one month."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: active_customer_count
+        description: "Number of customers with at least one invoice in the month: distinct customer_key from fct_invoice_lines. Zero for a month with no sales. Not additive: a customer active in two months is counted in both, so summing months overstates customers for a quarter or year. Count distinct customer_key from the facts instead."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: units_sold_count
+        description: "Units sold in the month: the sum of quantity from fct_invoice_lines. Zero for a month with no sales. Additive."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: average_order_amount
+        description: "Average revenue per invoice in the month: revenue_amount divided by invoice_count, cast with to_amount. Null for a month with no invoices, since there is no order to average. A ratio, so never average it across months: divide summed revenue_amount by summed invoice_count instead."
+        data_type: numeric(12,2)
