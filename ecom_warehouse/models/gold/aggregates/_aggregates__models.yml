@@ -93,3 +93,54 @@ models:
       - name: average_order_amount
         description: "Average revenue per invoice for the customer: lifetime_revenue_amount divided by invoice_count, cast with to_amount. Null for a customer with no invoices, since there is no order to average. A ratio, so never average it across customers: divide summed lifetime_revenue_amount by summed invoice_count instead."
         data_type: numeric(12,2)
+
+  - name: agg_track_sales
+    description: "One row per track, including tracks that have never sold. Catalog performance for every track in dim_tracks: units sold, revenue and whether the track has ever sold, with album, artist, genre and media type carried for grouping so a catalog chart needs no join. Built from dim_tracks left joined to fct_invoice_lines on track_key and grouped to track, so a never-sold track still has a row, with zero units and zero revenue, rather than vanishing from the catalog. Revenue comes from the revenue() macro, the project's single definition of the metric. Expected to sum to the same revenue as fct_invoice_lines. Units and revenue are additive, so roll them up to album, artist, genre or media type by summing."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('dim_tracks')
+    columns:
+      - name: track_key
+        description: "Surrogate key for the track, matching track_key in dim_tracks. The grain of this model and its primary key. Joined from dim_tracks."
+        data_type: text
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tracks')
+                field: track_key
+      - name: track_name
+        description: "Track title. Joined from dim_tracks."
+        data_type: character varying
+      - name: album_title
+        description: "Album title, for grouping tracks by album. Joined from dim_tracks."
+        data_type: character varying
+      - name: genre_name
+        description: "Genre name, for grouping tracks by genre. Joined from dim_tracks. Can be null when the genre has no recorded name, so a rollup by genre_name puts all such tracks in one null group."
+        data_type: character varying
+      - name: artist_name
+        description: "Artist name, for grouping tracks by artist. Joined from dim_tracks. Can be null when the artist has no recorded name, so a rollup by artist_name merges all such artists into one null group."
+        data_type: character varying
+      - name: media_type_name
+        description: "Media type name, for grouping tracks by format. Joined from dim_tracks."
+        data_type: character varying
+      - name: units_sold_count
+        description: "Units of the track sold across all invoices: the sum of quantity from fct_invoice_lines. Zero for a track that has never sold. Additive."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Revenue from the track across all invoices: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a track that has never sold, never null. Additive."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: has_sold
+        description: "True when the track has sold at least one unit: units_sold_count greater than zero. Based on units rather than revenue, so a track sold at a zero price still counts as sold. Filter on not has_sold for the never-sold catalog."
+        data_type: boolean
+        data_tests:
+          - not_null
