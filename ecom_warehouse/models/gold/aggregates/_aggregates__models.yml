@@ -41,3 +41,55 @@ models:
       - name: average_order_amount
         description: "Average revenue per invoice in the month: revenue_amount divided by invoice_count, cast with to_amount. Null for a month with no invoices, since there is no order to average. A ratio, so never average it across months: divide summed revenue_amount by summed invoice_count instead."
         data_type: numeric(12,2)
+
+  - name: agg_customer_lifetime
+    description: "One row per customer. Lifetime purchasing for every customer in dim_customers: first and last purchase, invoice count, revenue and average order. The home for customer-level measures, which dim_customers deliberately does not carry, so a chart and the dimension cannot disagree. Built from dim_customers left joined to fct_invoice_lines on customer_key and grouped to customer, so a customer with no invoices still has a row, with zero revenue and zero invoices, and null dates, span and average. Revenue comes from the revenue() macro, the project's single definition of the metric. Expected to sum to the same revenue as fct_invoice_lines."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('dim_customers')
+    columns:
+      - name: customer_key
+        description: "Surrogate key for the customer, matching customer_key in dim_customers. The grain of this model and its primary key. Joined from dim_customers."
+        data_type: text
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+      - name: customer_full_name
+        description: "First and last name combined, carried for chart labels so a customer chart needs no join. Joined from dim_customers."
+        data_type: text
+        data_tests:
+          - not_null
+      - name: first_invoice_date
+        description: "Date of the customer's earliest invoice: the minimum invoice_date from fct_invoice_lines. Use it for acquisition cohorts. Null for a customer with no invoices."
+        data_type: date
+      - name: last_invoice_date
+        description: "Date of the customer's most recent invoice: the maximum invoice_date from fct_invoice_lines. Use it for recency, such as customers with no purchase in the last year. Null for a customer with no invoices."
+        data_type: date
+      - name: days_between_first_and_last
+        description: "Days from the first invoice to the last: last_invoice_date minus first_invoice_date. Zero for a customer with exactly one invoice, null for a customer with none."
+        data_type: integer
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: invoice_count
+        description: "Number of invoices billed to the customer over their lifetime: distinct invoice_id from fct_invoice_lines. Zero for a customer with no invoices."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: lifetime_revenue_amount
+        description: "Total revenue from the customer over their lifetime: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a customer with no invoices, never null. Additive across customers."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: average_order_amount
+        description: "Average revenue per invoice for the customer: lifetime_revenue_amount divided by invoice_count, cast with to_amount. Null for a customer with no invoices, since there is no order to average. A ratio, so never average it across customers: divide summed lifetime_revenue_amount by summed invoice_count instead."
+        data_type: numeric(12,2)
