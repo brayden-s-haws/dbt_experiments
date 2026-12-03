@@ -144,3 +144,49 @@ models:
         data_type: boolean
         data_tests:
           - not_null
+
+  - name: agg_monthly_genre_sales
+    description: "One row per calendar month per genre. The monthly genre mix: revenue, units and each genre's share of the month's revenue, in long format for stacked charts. Built from a spine of every month in dim_dates cross joined with every genre in dim_tracks, left joined to fct_invoice_lines labeled with month and genre, and grouped to month and genre, so a genre with no sales in a month still has a row, with zero revenue and zero units, rather than leaving a gap in the chart. Revenue comes from the revenue() macro, the project's single definition of the metric. Expected to sum to the same revenue as fct_invoice_lines. Revenue and units are additive across genres and months; share_of_month_revenue is not."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [month_start_date, genre_id]
+    columns:
+      - name: month_start_date
+        description: "First day of the calendar month. Together with genre_id, the grain of this model. Joined from month_start_date in dim_dates, so it works as a real date for chart axes."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: year_month
+        description: "Year and month as 'YYYY-MM' text, for example '2011-03'. Sorts chronologically, so it works as a chart label without a separate sort column. Joined from year_month in dim_dates."
+        data_type: text
+        data_tests:
+          - not_null
+      - name: genre_id
+        description: "{{ doc('genre_id') }} Together with month_start_date, the grain of this model. Use it rather than genre_name to keep genres distinct, since genre_name can be null. Joined from dim_tracks."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: genre_name
+        description: "Genre name, the label for charts. Joined from dim_tracks. Can be null when the genre has no recorded name."
+        data_type: character varying
+      - name: revenue_amount
+        description: "Revenue from the genre's tracks in the month: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a genre with no sales in the month, never null. Additive."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: units_sold_count
+        description: "Units of the genre's tracks sold in the month: the sum of quantity from fct_invoice_lines. Zero for a genre with no sales in the month. Additive."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: share_of_month_revenue
+        description: "The genre's share of the month's revenue, from 0 to 1: revenue_amount divided by the sum of revenue_amount across all genres in the month. Stored unrounded, so the shares within a month are expected to sum to 1, which assert_genre_shares_sum_to_one checks; format it as a percentage at display time rather than rounding it here. Null for a month with no sales, since there is no total to divide by. A ratio, so never sum or average it across months: divide summed revenue_amount by the summed month total instead."
+        data_type: numeric
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "between 0 and 1"

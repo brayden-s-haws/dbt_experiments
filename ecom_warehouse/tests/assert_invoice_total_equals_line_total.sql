@@ -2,7 +2,7 @@ with
 
 lines_total as (
     select invoice_id, sum(line_total_amount) as sum_of_lines_amount
-    from {{ ref('slv_invoice_lines')}}
+    from {{ ref('slv_invoice_lines') }}
     group by invoice_id
 )
 
