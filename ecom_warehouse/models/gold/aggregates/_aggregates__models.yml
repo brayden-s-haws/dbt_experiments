@@ -190,3 +190,37 @@ models:
           - dbt_utils.expression_is_true:
               arguments:
                 expression: "between 0 and 1"
+
+  - name: agg_country_sales
+    description: "One row per billing country per calendar year. Sales by geography: revenue, invoices and customers for every country that appears on an invoice, in every year in dim_dates. Uses the country billed on each invoice at sale time (billing_country on fct_invoices), not the customer's current country on dim_customers, so a customer who moves keeps their past orders under the old country. Built from a spine of every billing country cross joined with every year, left joined to fct_invoice_lines labeled with billing country (through a many-to-one join to fct_invoices on invoice_id) and year, and grouped to country and year, so a country with no sales in a year still has a row, with zero revenue and zero counts. The country join is null-safe (is not distinct from), so invoices with no billing country are kept in a null-country row rather than dropped. Revenue comes from the revenue() macro, the project's single definition of the metric. Expected to sum to the same revenue as fct_invoice_lines. Revenue and invoice_count are additive; customer_count is not."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [billing_country, year_number]
+    columns:
+      - name: billing_country
+        description: "Country billed on the invoice, captured at sale time. Together with year_number, the grain of this model. From billing_country on fct_invoices. Can be null when an invoice has no billing country; those invoices are grouped in one null row per year rather than dropped."
+        data_type: character varying
+      - name: year_number
+        description: "Calendar year, for example 2011. Together with billing_country, the grain of this model. Joined from year_number in dim_dates."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Revenue billed to the country in the year: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a country with no sales in the year, never null. Additive across countries and years."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: invoice_count
+        description: "Number of invoices billed to the country in the year: distinct invoice_id from fct_invoice_lines. Zero for a country with no sales in the year. Additive, since each invoice has one billing country and one date."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: customer_count
+        description: "Number of distinct customers with an invoice billed to the country in the year: distinct customer_key from fct_invoice_lines. Zero for a country with no sales in the year. Not additive: a customer who buys in several years, or is billed to more than one country, is counted in each row, so summing rows overstates customers. Count distinct customer_key from the facts instead."
+        data_type: bigint
+        data_tests:
+          - not_null
