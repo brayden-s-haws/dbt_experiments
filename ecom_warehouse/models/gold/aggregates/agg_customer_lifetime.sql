@@ -15,7 +15,7 @@ customer_sales as (
         count(distinct invoice_lines.invoice_id) as invoice_count,
         max(invoice_lines.invoice_date) as last_invoice_date,
         min(invoice_lines.invoice_date) as first_invoice_date,
-        {{ revenue() }} as lifetime_revenue_amount
+        {{ revenue() }} as revenue_amount
     from customers
     left join invoice_lines on customers.customer_key = invoice_lines.customer_key
     group by customers.customer_key, customers.customer_full_name
@@ -29,8 +29,8 @@ final as (
         last_invoice_date,
         last_invoice_date - first_invoice_date as days_between_first_and_last,
         invoice_count,
-        lifetime_revenue_amount,
-        {{ to_amount('lifetime_revenue_amount / nullif(invoice_count, 0)') }} as average_order_amount
+        revenue_amount,
+        {{ to_amount('revenue_amount / nullif(invoice_count, 0)') }} as average_order_amount
     from customer_sales
 )
 
