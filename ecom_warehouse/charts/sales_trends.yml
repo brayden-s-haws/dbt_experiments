@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=https://docs.dbtcharts.com/schema/board.json
+title: Sales Trends
+
+source: ecom_warehouse
+
+variables:
+  period:
+    column: ecom_gold.agg_monthly_sales.month_start_date
+    input: daterange
+
+queries:
+  monthly:
+    notes: One row per calendar month in the selected period, including months with no sales.
+    sql: |
+      select
+          month_start_date,
+          revenue_amount
+      from {{ ref('agg_monthly_sales') }}
+      where {{ filter_date_range('month_start_date', period) }}
+      order by month_start_date
+    formats:
+      revenue_amount: currency
+
+  totals:
+    notes: One row for the selected period with summed revenue, summed invoices, and average order amount; the average is derived from the totals.
+    sql: |
+      select
+          sum(revenue_amount) as revenue_amount,
+          sum(invoice_count) as invoice_count,
+          sum(revenue_amount) / nullif(sum(invoice_count), 0) as average_order_amount
+      from {{ ref('agg_monthly_sales') }}
+      where {{ filter_date_range('month_start_date', period) }}
+    formats:
+      revenue_amount: currency_full
+      average_order_amount: currency
+
+  genre_mix:
+    notes: Revenue by genre for the selected period, top 10 by revenue.
+    sql: |
+      select
+          genre_name,
+          sum(revenue_amount) as revenue_amount
+      from {{ ref('agg_monthly_genre_sales') }}
+      where {{ filter_date_range('month_start_date', period) }}
+      group by genre_id, genre_name
+      order by revenue_amount desc, genre_name
+      limit 10
+    formats:
+      revenue_amount: currency
+
+charts:
+  total_revenue:
+    query: totals
+    type: kpi
+    value: revenue_amount
+    label: Total revenue
+  total_invoices:
+    query: totals
+    type: kpi
+    value: invoice_count
+    label: Total invoices
+  average_order_amount:
+    query: totals
+    type: kpi
+    value: average_order_amount
+    label: Average order amount
+  monthly_revenue:
+    query: monthly
+    type: line
+    x: month_start_date
+    y: revenue_amount
+    title: Monthly Revenue
+  revenue_by_genre:
+    query: genre_mix
+    type: bar
+    x: genre_name
+    y: revenue_amount
+    title: Top 10 Genres by Revenue
+
+rows:
+  - cols:
+      - total_revenue
+      - total_invoices
+      - average_order_amount
+  - cols:
+      - width: 65%
+        rows:
+          - monthly_revenue
+      - revenue_by_genre

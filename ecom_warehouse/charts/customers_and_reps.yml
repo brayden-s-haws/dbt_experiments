@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://docs.dbtcharts.com/schema/board.json
+title: Customers and Reps
+
+source: ecom_warehouse
+
+queries:
+  top_customers:
+    notes: Top 20 customers based on lifetime revenue.
+    sql: |
+      select
+          customer_full_name,
+          revenue_amount,
+          invoice_count,
+          average_order_amount
+      from {{ ref('agg_customer_lifetime') }}
+      order by revenue_amount desc, customer_full_name
+      limit 20
+    formats:
+      revenue_amount: currency_full
+      average_order_amount: currency_full
+
+  rep_books:
+    notes: Each rep's book of business over time by year.
+    sql: |
+      select
+          employee_full_name,
+          extract(year from month_start_date)::int as year_number,
+          sum(revenue_amount) as revenue_amount
+      from {{ ref('agg_support_rep_book') }}
+      group by extract(year from month_start_date), employee_full_name
+      order by year_number, employee_full_name
+    formats:
+      revenue_amount: currency
+
+charts:
+  top_customers:
+    query: top_customers
+    type: table
+    title: Top 20 Customers
+    subtitle: "Based on lifetime revenue"
+  support_rep_books:
+    query: rep_books
+    type: line
+    title: Support Rep Book of Business
+    subtitle: "Revenue from each rep's currently assigned customers. Not sales credit."
+    x: year_number
+    y: revenue_amount
+    color: employee_full_name
+
+rows:
+  - top_customers
+  - support_rep_books
+
+  - title: Revenue by Country
+
+    variables:
+      year:
+        column: ecom_gold.agg_country_sales.year_number
+
+    queries:
+      revenue_by_country:
+        notes: Revenue by billing country for the selected year, or all years when no year is selected.
+        sql: |
+          select
+              billing_country,
+              sum(revenue_amount) as revenue_amount
+          from {{ ref('agg_country_sales') }}
+          where {{ filter('year_number', year) }}
+          group by billing_country
+          order by revenue_amount desc, billing_country
+        formats:
+          revenue_amount: currency
+
+    charts:
+      revenue_by_country:
+        query: revenue_by_country
+        type: bar
+        x: billing_country
+        y: revenue_amount
+
+    rows:
+      - revenue_by_country
