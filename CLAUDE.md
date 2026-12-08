@@ -25,6 +25,11 @@ This is a learning project. Claude acts as a coach, not the builder.
 - **No checkpoint questions.** Do not end phases with comprehension quizzes. Explain, review, and flag
   what matters, then move on.
 - **Tie back to the real world.** Point out where a pattern matters in production dbt projects.
+- **Claude verifies; Brayden runs dbt.** Before a build, Claude dry-runs new SQL read-only. After a build,
+  Claude reads `target/run_results.json`, checks column types (`format_type`), reconciles values against
+  the facts, and confirms `app_reader` grants. Database inspection runs from the repo root as
+  `uv run --env-file .env python <scratchpad script>` (psycopg2, `conn.set_session(readonly=True)`); a
+  leading `cd` in the same command breaks the allow rule.
 
 ## Tech Stack
 
@@ -36,7 +41,7 @@ This is a learning project. Claude acts as a coach, not the builder.
 | Database | Neon Postgres, existing test database |
 | Transformation | dbt Core 1.12.x + `dbt-postgres` 1.11.x (pinned `>=1.12,<2`) |
 | dbt packages | `dbt_utils`, `codegen` (Phases 3 and 4) |
-| Visualization | dbt Charts, `dbt-charts[postgresql]`, CLI `dct` (pre-1.0) |
+| Visualization | dbt Charts, `dbt-charts[postgresql]` 0.13 (pinned `>=0.13,<0.14`, pre-1.0), CLI `dct` |
 | UI | Streamlit, multipage |
 | Chat | Claude API via `anthropic` SDK + `dbt-mcp` and dbt Charts MCP over the `mcp` SDK |
 | Secrets | `.env` + dbt `env_var()` |
@@ -82,10 +87,11 @@ dbt_experiments/
 │   │   │   └── intermediate/ # int_ joins with more than one gold consumer
 │   │   └── gold/
 │   │       ├── core/         # dim_dates, dim_tracks, dim_customers, dim_employees, fct_invoice_lines, fct_invoices
-│   │       └── aggregates/   # agg_ models (Phase 7)
-│   ├── macros/               # brz_passthrough (bronze models), to_amount (money standard)
-│   ├── tests/                # singular tests (assert_<rule>.sql)
-│   └── charts/               # dbt Charts boards (Phase 7)
+│   │       └── aggregates/   # agg_monthly_sales, agg_customer_lifetime, agg_track_sales,
+│   │                         # agg_monthly_genre_sales, agg_country_sales, agg_support_rep_book
+│   ├── macros/               # brz_passthrough (bronze), to_amount (money), revenue (the revenue metric)
+│   ├── tests/                # singular tests (assert_<rule>.sql), documented in _tests.yml
+│   └── charts/               # dbt Charts: meta.yml (project theme) + sales_trends, customers_and_reps, catalog
 │
 └── app/                      # Phase 8
     ├── Home.py
@@ -153,6 +159,8 @@ dbt_experiments/
   `<event>_date`, `<name>_amount` as `numeric(12,2)`, `<name>_count`, `<name>_status`.
 - Cast every amount with `{{ to_amount('<expr>') }}`, never a hand-written `::numeric(12,2)`: the macro is
   the single definition of the money standard.
+- Singular tests are documented in `tests/_tests.yml` under a top-level `data_tests:` key; a singular test
+  has no attached model, so without it docs show the test with no description.
 - Generic test arguments go under `arguments:`. A per-test `config: severity: warn` is allowed in silver
   or gold only as a deliberate monitor, with the reason in the column description.
 - Descriptions state what the schema allows ("Nullable in the source."), never what today's rows show.
@@ -175,6 +183,51 @@ dbt_experiments/
   `cascade`). `relationships` tests are the foreign key check.
 - When a rollup meets a finer-grained table, aggregate to the join key in its own CTE before joining.
 
+**Aggregates (`gold/aggregates/`)**
+
+- Revenue is always `{{ revenue() }}`: the sum of `line_total_amount`, never invoice totals. The column is
+  named `revenue_amount` on every aggregate, one name per metric.
+- Every revenue aggregate must reconcile to the fact. `assert_aggregates_reconcile_to_revenue` loops over a
+  list of model names: **add each new revenue aggregate to that list.**
+- Build from a spine so empty groups stay as rows: the dimension or a cross join of distinct values is the
+  `from`, the fact is `left join`ed, the `group by` uses spine columns, and `revenue()`'s `coalesce` turns
+  empty groups into 0.
+- Join a spine on a nullable column with `is not distinct from`; plain `=` silently drops the null group.
+- Store ratios (shares, averages) unrounded and round at display time; rounding in the warehouse breaks
+  sum-to-1 checks. Averages are re-derived from totals, never averaged.
+- A multi-column grain gets model-level `dbt_utils.unique_combination_of_columns`; never put column-level
+  `unique` on a key that is only part of the grain.
+
+## dbt Charts Rules (`ecom_warehouse/charts/`)
+
+- **Running `dct`:** from `ecom_warehouse/`, as `uv run --env-file ../.env dct <command>`. `dct` reads
+  `profiles.yml` like dbt, so a command that connects fails without `--env-file` (`Env var required but
+  not provided: 'NEON_HOST'`). No `dct init` or `dbt_charts.yml`: the dbt project is the source
+  `ecom_warehouse`. `DO_NOT_TRACK=1` in `.env` opts out of telemetry.
+- **`dct` connects through the default `dev` target (`dbt_user`).** Anything chat-driven in Phase 8 must
+  use the `reader` target instead.
+- **Board SQL reads the aggregates with `{{ ref('<model>') }}`** (keeps lineage for `dct impact` and
+  `dct exposures`) and never recomputes revenue. Project macros such as `revenue()` are not available in
+  board SQL, so the aggregates are the single definition.
+- **Variables:** `column:` must be schema-qualified (`ecom_gold.<model>.<column>`), since it bypasses
+  `ref()`. Queries apply it with `{{ filter('<col>', var) }}` or `{{ filter_date_range('<col>', var) }}`,
+  which mean "no constraint" when unset. Put a variable at board level only when every query can honor
+  it; otherwise scope it to a nested board.
+- **Query SQL:** group by the expression, not an output alias, or dct cannot trace the columns. Break
+  `limit` ties with a name column. Cast ratios `::numeric` (bigint / bigint is integer division). Give
+  each query `notes:`; chat reads them.
+- **Formats:** headline numbers take full formats (`currency_full`, `integer`); dct's default is compact
+  (3.5k).
+- **Look:** all styling lives in `charts/meta.yml` (extends `paper`, teal palette), which applies to every
+  board automatically. Boards carry no `style:`. `categorical.palette` colors only charts with a `color:`
+  column; one-series charts use `single_series_palette`. The Phase 8 Streamlit theme copies these colors.
+- **Validation:** `dct validate charts/ --strict` must pass except `WARN-DBT-QUERY-COLUMNS-INDETERMINATE`,
+  which dct raises on any query combining `ref()` with a filter template and cannot be silenced. A render
+  with no errors is the real column check. After a dbt rebuild, render with `--no-cache` to skip cached
+  results.
+- Each board starts with `# yaml-language-server: $schema=https://docs.dbtcharts.com/schema/board.json`
+  for IDE checking.
+
 ## Secrets Rules
 
 - All credentials live in `.env` (gitignored). `.env.example` is committed with placeholders.
@@ -188,7 +241,8 @@ dbt_experiments/
 
 ## Command Cheat Sheet
 
-Run dbt and dct commands from inside `dbt_tutorial/` or `ecom_warehouse/`.
+Run dbt and dct commands from inside `dbt_tutorial/` or `ecom_warehouse/`, prefixed with
+`uv run --env-file ../.env` (omitted below).
 
 | Command | Purpose |
 |---|---|
@@ -203,8 +257,12 @@ Run dbt and dct commands from inside `dbt_tutorial/` or `ecom_warehouse/`.
 | `dbt ls -s +<model>+` | List upstream and downstream |
 | `dbt docs generate --static` / `dbt docs serve --port 8081` | Build docs / serve locally |
 | `dbt run-operation <macro> --args '{...}'` | Run a macro such as codegen |
-| `dct validate charts/ --strict` / `dct render <board> --format html` | Validate / render boards |
-| `dct serve` / `dct impact <column>` / `dct docs` | Serve boards / find usages / built-in reference |
+| `dct doctor --with-warehouse` / `dct describe` | Check install and connection / list boards and tables read |
+| `dct validate charts/ --strict` | Validate boards (accepted exception: `WARN-DBT-QUERY-COLUMNS-INDETERMINATE`) |
+| `dct render charts/<board>.yml --format text --no-cache` | Render a board (`text`, `html`, ...), re-running queries |
+| `dct serve --detach --port 8080` / `dct serve --stop --port 8080` | Serve boards in the background / stop it |
+| `dct query ecom_warehouse "<sql>"` | Ad-hoc SQL through the dbt source (`{{ ref() }}` works) |
+| `dct impact <column>` / `dct skills <name>` / `dct examples` | Find usages / built-in reference (no `dct docs` in 0.13) / sample boards |
 | `uv run --env-file .env streamlit run app/Home.py` | Run the app from the repo root |
 
 ## Writing Style for Docs and Responses

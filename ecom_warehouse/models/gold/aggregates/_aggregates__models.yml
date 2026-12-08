@@ -1,0 +1,276 @@
+version: 2
+
+models:
+  - name: agg_monthly_sales
+    description: "One row per calendar month. The monthly sales trend: revenue, orders, customers and units for every month in dim_dates. Built from dim_dates left joined to fct_invoice_lines and grouped to month, so a month with no sales still has a row, with zero revenue and zero counts, rather than going missing from a trend chart. Revenue comes from the revenue() macro, the project's single definition of the metric. Sums to the same revenue as fct_invoice_lines, enforced by the singular test assert_aggregates_reconcile_to_revenue. Additive columns (revenue_amount, invoice_count, units_sold_count) can be summed to quarter or year; active_customer_count and average_order_amount cannot, so re-derive them from the facts or from revenue and invoice counts instead."
+    columns:
+      - name: month_start_date
+        description: "First day of the calendar month. The grain of this model and its primary key. Joined from month_start_date in dim_dates, so it works as a real date for chart axes."
+        data_type: date
+        data_tests:
+          - unique
+          - not_null
+      - name: year_month
+        description: "Year and month as 'YYYY-MM' text, for example '2011-03'. Sorts chronologically, so it works as a chart label without a separate sort column. Joined from year_month in dim_dates."
+        data_type: text
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Revenue for the month: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a month with no sales, never null. Additive: sum it to roll up to quarter or year."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: invoice_count
+        description: "Number of invoices issued in the month: distinct invoice_id from fct_invoice_lines. Zero for a month with no sales. Additive, since each invoice falls in exactly one month."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: active_customer_count
+        description: "Number of customers with at least one invoice in the month: distinct customer_key from fct_invoice_lines. Zero for a month with no sales. Not additive: a customer active in two months is counted in both, so summing months overstates customers for a quarter or year. Count distinct customer_key from the facts instead."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: units_sold_count
+        description: "Units sold in the month: the sum of quantity from fct_invoice_lines. Zero for a month with no sales. Additive."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: average_order_amount
+        description: "Average revenue per invoice in the month: revenue_amount divided by invoice_count, cast with to_amount. Null for a month with no invoices, since there is no order to average. A ratio, so never average it across months: divide summed revenue_amount by summed invoice_count instead."
+        data_type: numeric(12,2)
+
+  - name: agg_customer_lifetime
+    description: "One row per customer. Lifetime purchasing for every customer in dim_customers: first and last purchase, invoice count, revenue and average order. The home for customer-level measures, which dim_customers deliberately does not carry, so a chart and the dimension cannot disagree. Built from dim_customers left joined to fct_invoice_lines on customer_key and grouped to customer, so a customer with no invoices still has a row, with zero revenue and zero invoices, and null dates, span and average. Revenue comes from the revenue() macro, the project's single definition of the metric. Sums to the same revenue as fct_invoice_lines, enforced by the singular test assert_aggregates_reconcile_to_revenue."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('dim_customers')
+    columns:
+      - name: customer_key
+        description: "Surrogate key for the customer, matching customer_key in dim_customers. The grain of this model and its primary key. Joined from dim_customers."
+        data_type: text
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+      - name: customer_full_name
+        description: "First and last name combined, carried for chart labels so a customer chart needs no join. Joined from dim_customers."
+        data_type: text
+        data_tests:
+          - not_null
+      - name: first_invoice_date
+        description: "Date of the customer's earliest invoice: the minimum invoice_date from fct_invoice_lines. Use it for acquisition cohorts. Null for a customer with no invoices."
+        data_type: date
+      - name: last_invoice_date
+        description: "Date of the customer's most recent invoice: the maximum invoice_date from fct_invoice_lines. Use it for recency, such as customers with no purchase in the last year. Null for a customer with no invoices."
+        data_type: date
+      - name: days_between_first_and_last
+        description: "Days from the first invoice to the last: last_invoice_date minus first_invoice_date. Zero for a customer with exactly one invoice, null for a customer with none."
+        data_type: integer
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: invoice_count
+        description: "Number of invoices billed to the customer over their lifetime: distinct invoice_id from fct_invoice_lines. Zero for a customer with no invoices."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Total revenue from the customer over their lifetime: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a customer with no invoices, never null. Additive across customers."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: average_order_amount
+        description: "Average revenue per invoice for the customer: revenue_amount divided by invoice_count, cast with to_amount. Null for a customer with no invoices, since there is no order to average. A ratio, so never average it across customers: divide summed revenue_amount by summed invoice_count instead."
+        data_type: numeric(12,2)
+
+  - name: agg_track_sales
+    description: "One row per track, including tracks that have never sold. Catalog performance for every track in dim_tracks: units sold, revenue and whether the track has ever sold, with album, artist, genre and media type carried for grouping so a catalog chart needs no join. Built from dim_tracks left joined to fct_invoice_lines on track_key and grouped to track, so a never-sold track still has a row, with zero units and zero revenue, rather than vanishing from the catalog. Revenue comes from the revenue() macro, the project's single definition of the metric. Sums to the same revenue as fct_invoice_lines, enforced by the singular test assert_aggregates_reconcile_to_revenue. Units and revenue are additive, so roll them up to album, artist, genre or media type by summing."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('dim_tracks')
+    columns:
+      - name: track_key
+        description: "Surrogate key for the track, matching track_key in dim_tracks. The grain of this model and its primary key. Joined from dim_tracks."
+        data_type: text
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tracks')
+                field: track_key
+      - name: track_name
+        description: "Track title. Joined from dim_tracks."
+        data_type: character varying
+      - name: album_title
+        description: "Album title, for grouping tracks by album. Joined from dim_tracks."
+        data_type: character varying
+      - name: genre_name
+        description: "Genre name, for grouping tracks by genre. Joined from dim_tracks. Can be null when the genre has no recorded name, so a rollup by genre_name puts all such tracks in one null group."
+        data_type: character varying
+      - name: artist_name
+        description: "Artist name, for grouping tracks by artist. Joined from dim_tracks. Can be null when the artist has no recorded name, so a rollup by artist_name merges all such artists into one null group."
+        data_type: character varying
+      - name: media_type_name
+        description: "Media type name, for grouping tracks by format. Joined from dim_tracks."
+        data_type: character varying
+      - name: units_sold_count
+        description: "Units of the track sold across all invoices: the sum of quantity from fct_invoice_lines. Zero for a track that has never sold. Additive."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Revenue from the track across all invoices: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a track that has never sold, never null. Additive."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: has_sold
+        description: "True when the track has sold at least one unit: units_sold_count greater than zero. Based on units rather than revenue, so a track sold at a zero price still counts as sold. Filter on not has_sold for the never-sold catalog."
+        data_type: boolean
+        data_tests:
+          - not_null
+
+  - name: agg_monthly_genre_sales
+    description: "One row per calendar month per genre. The monthly genre mix: revenue, units and each genre's share of the month's revenue, in long format for stacked charts. Built from a spine of every month in dim_dates cross joined with every genre in dim_tracks, left joined to fct_invoice_lines labeled with month and genre, and grouped to month and genre, so a genre with no sales in a month still has a row, with zero revenue and zero units, rather than leaving a gap in the chart. Revenue comes from the revenue() macro, the project's single definition of the metric. Sums to the same revenue as fct_invoice_lines, enforced by the singular test assert_aggregates_reconcile_to_revenue. Revenue and units are additive across genres and months; share_of_month_revenue is not."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [month_start_date, genre_id]
+    columns:
+      - name: month_start_date
+        description: "First day of the calendar month. Together with genre_id, the grain of this model. Joined from month_start_date in dim_dates, so it works as a real date for chart axes."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: year_month
+        description: "Year and month as 'YYYY-MM' text, for example '2011-03'. Sorts chronologically, so it works as a chart label without a separate sort column. Joined from year_month in dim_dates."
+        data_type: text
+        data_tests:
+          - not_null
+      - name: genre_id
+        description: "{{ doc('genre_id') }} Together with month_start_date, the grain of this model. Use it rather than genre_name to keep genres distinct, since genre_name can be null. Joined from dim_tracks."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: genre_name
+        description: "Genre name, the label for charts. Joined from dim_tracks. Can be null when the genre has no recorded name."
+        data_type: character varying
+      - name: revenue_amount
+        description: "Revenue from the genre's tracks in the month: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a genre with no sales in the month, never null. Additive."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: units_sold_count
+        description: "Units of the genre's tracks sold in the month: the sum of quantity from fct_invoice_lines. Zero for a genre with no sales in the month. Additive."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: share_of_month_revenue
+        description: "The genre's share of the month's revenue, from 0 to 1: revenue_amount divided by the sum of revenue_amount across all genres in the month. Stored unrounded, so the shares within a month are expected to sum to 1, which assert_genre_shares_sum_to_one checks; format it as a percentage at display time rather than rounding it here. Null for a month with no sales, since there is no total to divide by. A ratio, so never sum or average it across months: divide summed revenue_amount by the summed month total instead."
+        data_type: numeric
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "between 0 and 1"
+
+  - name: agg_country_sales
+    description: "One row per billing country per calendar year. Sales by geography: revenue, invoices and customers for every country that appears on an invoice, in every year in dim_dates. Uses the country billed on each invoice at sale time (billing_country on fct_invoices), not the customer's current country on dim_customers, so a customer who moves keeps their past orders under the old country. Built from a spine of every billing country cross joined with every year, left joined to fct_invoice_lines labeled with billing country (through a many-to-one join to fct_invoices on invoice_id) and year, and grouped to country and year, so a country with no sales in a year still has a row, with zero revenue and zero counts. The country join is null-safe (is not distinct from), so invoices with no billing country are kept in a null-country row rather than dropped. Revenue comes from the revenue() macro, the project's single definition of the metric. Sums to the same revenue as fct_invoice_lines, enforced by the singular test assert_aggregates_reconcile_to_revenue. Revenue and invoice_count are additive; customer_count is not."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [billing_country, year_number]
+    columns:
+      - name: billing_country
+        description: "Country billed on the invoice, captured at sale time. Together with year_number, the grain of this model. From billing_country on fct_invoices. Can be null when an invoice has no billing country; those invoices are grouped in one null row per year rather than dropped."
+        data_type: character varying
+      - name: year_number
+        description: "Calendar year, for example 2011. Together with billing_country, the grain of this model. Joined from year_number in dim_dates."
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Revenue billed to the country in the year: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a country with no sales in the year, never null. Additive across countries and years."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: invoice_count
+        description: "Number of invoices billed to the country in the year: distinct invoice_id from fct_invoice_lines. Zero for a country with no sales in the year. Additive, since each invoice has one billing country and one date."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: customer_count
+        description: "Number of distinct customers with an invoice billed to the country in the year: distinct customer_key from fct_invoice_lines. Zero for a country with no sales in the year. Not additive: a customer who buys in several years, or is billed to more than one country, is counted in each row, so summing rows overstates customers. Count distinct customer_key from the facts instead."
+        data_type: bigint
+        data_tests:
+          - not_null
+
+  - name: agg_support_rep_book
+    description: "One row per support representative per calendar month. Each rep's book of business: the revenue, invoices and active customers generated by the customers currently assigned to that rep. Not sales credit and not a basis for commission: no fact links to an employee, so the rep comes from the customer's current support_rep_employee_key on dim_customers, and a customer's entire history, including sales from before a reassignment, counts toward whichever rep holds the customer now. Covers only employees with at least one assigned customer. Built from a spine of those reps cross joined with every month in dim_dates, left joined to fct_invoice_lines labeled with the customer's rep and the month, and grouped to rep and month, so a rep with no sales in a month still has a row, with zero revenue and zero counts. Revenue comes from the revenue() macro, the project's single definition of the metric. Sums to the same revenue as fct_invoice_lines, since every customer is expected to have a rep; the singular test assert_aggregates_reconcile_to_revenue enforces it. Revenue and invoice_count are additive; active_customer_count is not."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [employee_key, month_start_date]
+    columns:
+      - name: employee_key
+        description: "Surrogate key of the support representative, matching employee_key in dim_employees. Together with month_start_date, the grain of this model. Joined from dim_employees, limited to employees referenced by support_rep_employee_key on dim_customers."
+        data_type: text
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employees')
+                field: employee_key
+      - name: employee_full_name
+        description: "The support representative's first and last name combined, carried for chart labels. Joined from dim_employees."
+        data_type: text
+        data_tests:
+          - not_null
+      - name: month_start_date
+        description: "First day of the calendar month. Together with employee_key, the grain of this model. Joined from month_start_date in dim_dates, so it works as a real date for chart axes."
+        data_type: date
+        data_tests:
+          - not_null
+      - name: year_month
+        description: "Year and month as 'YYYY-MM' text, for example '2011-03'. Sorts chronologically, so it works as a chart label without a separate sort column. Joined from year_month in dim_dates."
+        data_type: text
+        data_tests:
+          - not_null
+      - name: revenue_amount
+        description: "Revenue in the month from the customers currently assigned to the rep: the revenue() macro, the sum of line_total_amount from fct_invoice_lines. Zero for a rep whose customers bought nothing in the month, never null. Additive across reps and months."
+        data_type: numeric(12,2)
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">=0"
+      - name: active_customer_count
+        description: "Number of the rep's currently assigned customers with at least one invoice in the month: distinct customer_key from fct_invoice_lines. Not the size of the rep's book, which counts assigned customers whether or not they bought. Zero for a month with no sales. Not additive: a customer active in two months is counted in both, so summing months overstates customers."
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: invoice_count
+        description: "Number of invoices in the month from the rep's currently assigned customers: distinct invoice_id from fct_invoice_lines. Zero for a month with no sales. Additive, since each invoice has one customer and so one rep."
+        data_type: bigint
+        data_tests:
+          - not_null

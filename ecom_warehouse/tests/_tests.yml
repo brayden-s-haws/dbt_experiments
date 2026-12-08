@@ -1,0 +1,11 @@
+version: 2
+
+data_tests:
+  - name: assert_invoice_total_equals_line_total
+    description: "Reconciles each invoice's total to its lines in silver: returns every invoice in slv_invoices whose invoice_total_amount differs from the sum of line_total_amount on its slv_invoice_lines, including an invoice with no lines at all (left join, compared with is distinct from). Guarantees that revenue is the same at invoice grain and line grain, which is what lets gold compute revenue from lines alone with the revenue() macro. Fails if any row is returned."
+
+  - name: assert_genre_shares_sum_to_one
+    description: "Checks that share_of_month_revenue on agg_monthly_genre_sales sums to 1 within each month: returns every month whose shares sum to more than 0.000001 away from 1. The tolerance absorbs the remainder from numeric division, around 1e-20, while still catching a real error such as a duplicated or missing genre. Months with no sales have null shares, so their sum is null and the having clause drops them without a separate filter. Fails if any row is returned."
+
+  - name: assert_aggregates_reconcile_to_revenue
+    description: "Reconciles every revenue aggregate to the fact: returns each agg_ model whose summed revenue_amount differs from the revenue() macro over fct_invoice_lines, with both totals so a failure shows the size of the gap. The model list is a Jinja list looped into one select per model joined with union all, so a new revenue aggregate is covered by adding its name to the list; it works because every aggregate names the metric revenue_amount. Compared with is distinct from, so an empty aggregate, whose sum is null, still fails. Catches a spine or join that drops or duplicates sales. Fails if any row is returned."
