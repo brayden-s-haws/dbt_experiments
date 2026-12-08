@@ -1,0 +1,19 @@
+# Project-wide look for every board in charts/. Applied automatically; boards carry no style of their own.
+extends: paper
+style:
+  accent: '#1a3a3d'
+  charts:
+    color:
+      categorical:
+        # Charts with a color: column (rep book, genre sell-through), in this order.
+        palette: ['#1a3a3d', '#b87070', '#7a9d8a', '#C8B8A6', '#091A1D']
+        # Charts with one series (monthly revenue, genre mix, country, artists).
+        single_series_palette: ['#1a3a3d']
+    kpi:
+      value:
+        font:
+          color: '#1a3a3d'
+    table:
+      header:
+        font:
+          color: '#1a3a3d'
