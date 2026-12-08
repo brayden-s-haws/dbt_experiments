@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=https://docs.dbtcharts.com/schema/board.json
+title: Catalog
+
+source: ecom_warehouse
+
+variables:
+  media_type:
+    column: ecom_gold.agg_track_sales.media_type_name
+
+queries:
+  catalog_totals:
+    notes: One row showing catalog totals including track count, sold/never sold tracks, and % sold; the percentage is derived from the totals.
+    sql: |
+      select
+          count(*) as track_count,
+          count(*) filter (where has_sold) as sold_track_count,
+          count(*) filter (where not has_sold) as unsold_track_count,
+          count(*) filter (where has_sold)::numeric / nullif(count(*), 0) as share_sold
+      from {{ ref('agg_track_sales') }}
+      where {{ filter('media_type_name', media_type) }}
+    formats:
+      track_count: integer
+      sold_track_count: integer
+      unsold_track_count: integer
+      share_sold: percent
+
+  genre_sell_through:
+    notes: Track count per genre and sales status (Sold, Never sold) for the selected media type, genres ordered by total tracks.
+    sql: |
+      select
+          genre_name,
+          count(*) as track_count,
+          case
+            when has_sold then 'Sold'
+            else 'Never sold'
+          end as sales_status
+      from {{ ref('agg_track_sales') }}
+      where {{ filter('media_type_name', media_type) }}
+      group by genre_name, has_sold
+      order by sum(count(*)) over (partition by genre_name) desc, genre_name, has_sold desc
+
+  top_artists:
+    notes: Top 10 artists based on revenue they generated.
+    sql: |
+      select
+          artist_name,
+          sum(revenue_amount) as revenue_amount
+      from {{ ref('agg_track_sales') }}
+      where {{ filter('media_type_name', media_type) }}
+      group by artist_name
+      order by sum(revenue_amount) desc, artist_name
+      limit 10
+    formats:
+      revenue_amount: currency
+
+charts:
+  track_count:
+    query: catalog_totals
+    type: kpi
+    value: track_count
+    label: Total tracks
+  sold_track_count:
+    query: catalog_totals
+    type: kpi
+    value: sold_track_count
+    label: Sold tracks
+  unsold_track_count:
+    query: catalog_totals
+    type: kpi
+    value: unsold_track_count
+    label: Never sold tracks
+  sold_share:
+    query: catalog_totals
+    type: kpi
+    value: share_sold
+    label: Share of tracks sold
+  genre_sell_through:
+    query: genre_sell_through
+    type: bar
+    x: genre_name
+    y: track_count
+    color: sales_status
+    title: Tracks Sold vs Never Sold by Genre
+  top_artists:
+    query: top_artists
+    type: bar
+    x: artist_name
+    y: revenue_amount
+    title: Top 10 Artists by Revenue
+
+rows:
+  - cols: [track_count, sold_track_count, unsold_track_count, sold_share]
+  - genre_sell_through
+  - top_artists
