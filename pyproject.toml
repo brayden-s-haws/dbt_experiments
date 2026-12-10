@@ -3,7 +3,12 @@ name = "dbt-experiments"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.19.0",
     "dbt-charts[mcp,postgresql]>=0.13,<0.14",
     "dbt-core>=1.12,<2",
     "dbt-postgres>=1.11.0",
+    "mcp>=1.30.0",
+    "pandas>=3.1.2",
+    "sqlglot>=30.38.0",
+    "streamlit>=1.68.0",
 ]

@@ -11,6 +11,7 @@
         "DBT_PROJECT_DIR": "/absolute/path/to/dbt_experiments/ecom_warehouse",
         "DBT_PROFILES_DIR": "/absolute/path/to/dbt_experiments/ecom_warehouse",
         "DBT_PATH": "/absolute/path/to/dbt_experiments/.venv/bin/dbt",
+        "DBT_TARGET_PATH": "/absolute/path/to/dbt_experiments/ecom_warehouse/target/mcp",
         "DBT_TARGET": "reader",
         "DBT_CLI_TIMEOUT": "120",
         "DBT_MCP_ENABLE_TOOLS": "list,parse,compile,show,get_lineage_dev,get_node_details_dev",
