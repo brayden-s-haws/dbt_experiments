@@ -13,7 +13,28 @@
         "DBT_PATH": "/absolute/path/to/dbt_experiments/.venv/bin/dbt",
         "DBT_TARGET": "reader",
         "DBT_CLI_TIMEOUT": "120",
-        "DBT_MCP_ENABLE_TOOLS": "list,parse,compile,show,get_lineage_dev,get_node_details_dev"
+        "DBT_MCP_ENABLE_TOOLS": "list,parse,compile,show,get_lineage_dev,get_node_details_dev",
+        "PGOPTIONS": "-c default_transaction_read_only=on"
+      }
+    },
+    "dbt-charts": {
+      "command": "/absolute/path/to/uv",
+      "args": [
+        "run",
+        "--project",
+        "/absolute/path/to/dbt_experiments",
+        "--env-file",
+        "/absolute/path/to/dbt_experiments/.env",
+        "dct",
+        "mcp",
+        "serve",
+        "--project-dir",
+        "/absolute/path/to/dbt_experiments/ecom_warehouse"
+      ],
+      "env": {
+        "DBT_TARGET": "reader",
+        "DBT_PROFILES_DIR": "/absolute/path/to/dbt_experiments/ecom_warehouse",
+        "PGOPTIONS": "-c default_transaction_read_only=on"
       }
     }
   }
