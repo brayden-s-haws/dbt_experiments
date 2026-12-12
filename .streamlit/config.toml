@@ -1,0 +1,23 @@
+# App theme: copies the dbt Charts boards (ecom_warehouse/charts/meta.yml, extends paper).
+# Neutrals are paper's dbt-creams steps; accents are the meta.yml teal palette. See PROJECT_PLAN.md 8.1.
+# If meta.yml changes, update this file to match.
+
+[theme]
+base = "light"
+font = "serif"
+
+# Neutrals (dbt-creams)
+backgroundColor = "#FAF7F0"             # chrome[1], paper background
+secondaryBackgroundColor = "#F5F2EB"    # chrome[2], sidebar and inputs
+borderColor = "#DDD3C0"                 # chrome[4], paper border
+textColor = "#2A2725"                   # chrome[11], paper body text
+codeBackgroundColor = "#F5F2EB"         # chrome[2]
+
+# Accents (meta.yml)
+primaryColor = "#1a3a3d"                # accent: buttons, links, selected states
+linkColor = "#1a3a3d"
+greenColor = "#7a9d8a"                  # positive: passing tests, metric deltas up
+redColor = "#b87070"                    # negative: failures, metric deltas down
+
+# Native Streamlit charts use the board palette, in the same order as meta.yml.
+chartCategoricalColors = ["#1a3a3d", "#b87070", "#7a9d8a", "#C8B8A6", "#091A1D"]
