@@ -4,12 +4,14 @@ import pandas as pd
 import streamlit as st
 
 from lib.artifacts import load_run_results, summarize_run
+from lib.ui import render_sidebar
 
 # --- Load ---
 title = "ecom_warehouse: last dbt run"
 results = load_run_results()
 
 st.set_page_config(page_title="dbt Experiments", layout="wide")
+render_sidebar()
 st.title(title)
 # No run_results.json is a normal state (fresh clone, after `dbt clean`), not an error.
 if results is None:
