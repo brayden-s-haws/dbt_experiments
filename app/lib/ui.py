@@ -23,5 +23,5 @@ so docs go to their own folder to keep the build record intact.
 
 
 def render_sidebar() -> None:
-    """Renders the sidebar, can be called from any page that needs to display it."""
+    """Render the sidebar, can be called from any page that needs to display it."""
     st.sidebar.markdown(SIDEBAR_NOTE)

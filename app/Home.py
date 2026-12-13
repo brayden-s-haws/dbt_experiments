@@ -7,7 +7,7 @@ from lib.artifacts import load_run_results, summarize_run
 from lib.ui import render_sidebar
 
 # --- Load ---
-title = "ecom_warehouse: last dbt run"
+title = "Ecom Warehouse: Last dbt Run"
 results = load_run_results()
 
 st.set_page_config(page_title="dbt Experiments", layout="wide")
