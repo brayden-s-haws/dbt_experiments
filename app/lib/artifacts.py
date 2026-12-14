@@ -1,3 +1,5 @@
+"""Service for loading and summarizing the artifacts of dbt builds."""
+
 from collections import Counter
 import json
 from pathlib import Path
@@ -7,6 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TARGET_DIR = REPO_ROOT / "ecom_warehouse" / "target"
 RUN_RESULTS_PATH = TARGET_DIR / "run_results.json"
 DOCS_PATH = TARGET_DIR / "docs" / "static_index.html"
+CHARTS_PATH = REPO_ROOT / "ecom_warehouse" / "charts"
 
 
 def load_run_results() -> dict | None:
@@ -41,3 +44,13 @@ def static_docs_path() -> Path | None:
     if not DOCS_PATH.exists():
         return None
     return DOCS_PATH
+
+
+def get_boards() -> list[str]:
+    """Return a list of the existing chart boards for the project."""
+    boards = []
+    for board in CHARTS_PATH.glob("*.yml"):
+        if board.stem == "meta":
+            continue
+        boards.append(board.stem)
+    return sorted(boards)
