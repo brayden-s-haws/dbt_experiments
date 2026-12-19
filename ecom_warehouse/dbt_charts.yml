@@ -1,0 +1,4 @@
+# dbt Charts project config. Only used for `dct exposures`; every other setting keeps dct's defaults.
+exposures:
+  owner:
+    name: Analyst

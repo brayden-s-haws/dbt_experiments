@@ -1,0 +1,20 @@
+exposures:
+  - name: streamlit_app
+    label: Ecom Warehouse App
+    type: application
+    maturity: medium
+    url: http://localhost:8501
+    description: >
+      Local Streamlit app over the warehouse: a dbt run results dashboard, dbt docs and lineage,
+      the dbt Charts boards (embedded from `dct serve`), and a chat that answers questions through
+      the dbt and dbt Charts MCP servers as `app_reader`. The listed models are the aggregates the
+      boards and chat are steered to; chat can also query any silver or gold model.
+    depends_on:
+      - ref('agg_monthly_sales')
+      - ref('agg_monthly_genre_sales')
+      - ref('agg_country_sales')
+      - ref('agg_customer_lifetime')
+      - ref('agg_support_rep_book')
+      - ref('agg_track_sales')
+    owner:
+      name: Analyst
