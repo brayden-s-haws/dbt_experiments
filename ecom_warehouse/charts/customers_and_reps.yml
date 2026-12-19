@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://docs.dbtcharts.com/schema/board.json
 title: Customers and Reps
+notes: Top 20 customers by lifetime revenue, each support rep's book of business over time, and revenue by billing country with an optional year filter.
 
 source: ecom_warehouse
 

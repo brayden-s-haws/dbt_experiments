@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://docs.dbtcharts.com/schema/board.json
 title: Sales Trends
+notes: Monthly revenue trend, headline revenue, invoice and average order KPIs, and the top 10 genres by revenue, filterable by date range.
 
 source: ecom_warehouse
 

@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://docs.dbtcharts.com/schema/board.json
 title: Catalog
+notes: Catalog coverage, with total, sold and never-sold track counts, sell-through by genre, and the top 10 artists by revenue, filterable by media type.
 
 source: ecom_warehouse
 
