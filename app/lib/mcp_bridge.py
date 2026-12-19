@@ -114,8 +114,11 @@ def check_show(tool_input: dict) -> tuple[dict, str | None]:
     return safe, None
 
 
-async def ask(question: str) -> tuple[str, list[dict]]:
-    """Answer one question with the MCP tools. Return (answer, tool log)."""
+async def ask(history: list[dict]) -> tuple[str, list[dict]]:
+    """Answer the last user message in `history`, using the MCP tools. Return (answer, tool log).
+
+    `history` is [{"role": "user" | "assistant", "content": str}, ...], ending with the new question.
+    """
     client = anthropic.AsyncAnthropic()
     async with AsyncExitStack() as stack:
         SERVER_LOG.parent.mkdir(exist_ok=True)
@@ -138,7 +141,7 @@ async def ask(question: str) -> tuple[str, list[dict]]:
                     {"name": tool.name, "description": tool.description, "input_schema": tool.inputSchema}
                 )
 
-        messages = [{"role": "user", "content": question}]
+        messages = list(history)
         log = []
 
         for _ in range(MAX_TURNS):
@@ -192,6 +195,6 @@ async def ask(question: str) -> tuple[str, list[dict]]:
         return f"I couldn't finish within {MAX_TURNS} tool rounds. Try a narrower question.", log
 
 
-def run_chat(question: str) -> tuple[str, list[dict]]:
+def run_chat(history: list[dict]) -> tuple[str, list[dict]]:
     """Run `ask` from synchronous code such as a Streamlit page."""
-    return asyncio.run(ask(question))
+    return asyncio.run(ask(history))
