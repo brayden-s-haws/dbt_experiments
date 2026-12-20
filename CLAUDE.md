@@ -60,7 +60,9 @@ dbt_experiments/
 ├── .streamlit/config.toml    # theme (committed)
 ├── CLAUDE.md
 ├── PROJECT_PLAN.md           # gitignored, local only
-├── README.md                 # Phase 9
+├── LICENSE                   # MIT
+├── README.md                 # project overview, setup, screenshots
+├── docs/images/              # README screenshots
 ├── logs/                     # gitignored: mcp_servers.log (chat's MCP server stderr)
 ├── scratch/                  # gitignored: throwaway experiments
 ├── pyproject.toml
@@ -85,7 +87,7 @@ dbt_experiments/
 │   ├── profiles.yml          # dev (dbt_user) + reader (app_reader) targets
 │   ├── packages.yml
 │   ├── gold_design.md        # gitignored, local only: star design (grains, keys, decisions)
-│   ├── seeds/                # ref_* mapping seeds if needed
+│   ├── seeds/                # empty (.gitkeep); no seeds used
 │   ├── models/
 │   │   ├── bronze/
 │   │   ├── silver/
@@ -120,6 +122,7 @@ dbt_experiments/
 - Merge to `main` with `git merge --no-ff` once the phase's "Done when" is met, so the phase stays
   visible as a unit in history. A fast-forward merge would erase that boundary. Delete the branch after.
 - `main` always holds a working state. No direct commits to `main` while a phase is in flight.
+  Small wrap-up work (Phase 9: README, license, clean-ups) went straight to `main`, by Brayden's call.
 - **Never commit or push without Brayden's explicit go-ahead.** Run the secrets check first:
   `git diff --cached` for `password`, `neon.tech`, `sk-ant`.
 
@@ -273,7 +276,8 @@ dbt_experiments/
 
 - All credentials live in `.env` (gitignored). `.env.example` is committed with placeholders.
 - **Claude never reads `.env`**, by any means (Read tool, `cat`, `grep`, a script), not even to debug.
-  Deny rules in `.claude/settings.json` enforce it; the rule stands where the patterns do not reach.
+  Deny rules in `.claude/settings.json` enforce it (plus an absolute-path rule in the gitignored
+  `settings.local.json`, kept out of the public repo); the rule stands where the patterns do not reach.
   If a value needs checking, ask Brayden to check it and report back.
 - `profiles.yml` is committed and reads every value with `env_var()`. Never hardcode a credential or host.
 - Use the `DBT_ENV_SECRET_` prefix for passwords so dbt scrubs them from `logs/` and `target/`.

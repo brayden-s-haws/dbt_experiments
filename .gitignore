@@ -53,14 +53,9 @@ logs/
 
 # ---------------------------------------------------------------------------
 # dbt Charts (dct)
-# Pre-1.0 tool: confirm the real output and cache folder names with `dct docs`
-# in Phase 7 and trim or extend this list then.
+# .dct/ is dct's local state (board index), created inside the dbt project.
 # ---------------------------------------------------------------------------
 .dct/
-.dbt_charts/
-dct_output/
-charts/rendered/
-app/generated/
 
 # ---------------------------------------------------------------------------
 # Streamlit
